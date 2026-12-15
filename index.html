@@ -8,7 +8,7 @@
 <meta name="theme-color" content="#07131f">
 <link rel="canonical" href="https://conduitradio.app/">
 <link rel="icon" href="icon.svg" type="image/svg+xml">
-<link rel="stylesheet" href="style.css?v=2">
+<link rel="stylesheet" href="style.css?v=3">
 <script defer src="radio.js?v=2"></script>
 </head>
 <body id="top">
@@ -50,11 +50,32 @@
 <section class="section questions" id="faq"><div><div class="label">FAQ</div><h2>Before you <br>key up.</h2></div><div>
 <details open><summary>Do I need a hotspot?</summary><p>Conduit connects directly over Wi-Fi or mobile data. Each network has its own requirements, such as a DMR ID and BrandMeister hotspot security password.</p></details>
 <details><summary>Do I need an amateur radio license?</summary><p>Conduit is designed for licensed amateur radio operators. Setup asks you to confirm your license. Linked repeaters can broadcast your voice over the air. Follow your local rules and each network’s requirements.</p></details>
-<details><summary>Which devices are being tested?</summary><p>Testing focuses on 64-bit ARM Android devices running Android 10 or later, including the Sonim RS60 and Samsung Galaxy phones. The Motorola PMMN4096B speaker microphone has been tested in Kodiak mode.</p></details>
+<details><summary>Which devices are being tested?</summary><p>Testing focuses on 64-bit ARM Android devices running Android 10 or later, including the Sonim RS60 and Samsung Galaxy phones. The Motorola PMMN4096B speaker microphone has been tested in Kodiak mode. See the <a style="color:var(--mint)" href="#beta">platform roadmap</a> for what’s next.</p></details>
 <details><summary>Can I use my existing logbook?</summary><p>Keep contacts locally, export CSV, or connect World Radio League or QRZ Logbook. QRZ API access requires an eligible subscription. You can also transfer your setup between Android devices.</p></details>
 <details><summary>Is every mode ready?</summary><p>BrandMeister DMR and D-STAR REF have seen the most two-way testing. Other modes and networks are still being evaluated. The preview above uses sample stations and never transmits.</p></details>
 </div></section>
-<section class="section beta" id="beta"><div class="label">Release status</div><h2>Android beta in development</h2><p>We’re testing audio, network changes and device upgrades. Public downloads aren’t available yet. Join the Discord to follow development, ask questions and suggest features.</p><a class="primary" href="https://discord.gg/qA8uEFPEtJ">Join the Discord ↗</a></section>
+<section class="section beta" id="beta" aria-labelledby="roadmap-title">
+<div class="label">Platform roadmap</div>
+<h2 id="roadmap-title">Android is just the beginning.</h2>
+<p>We’re testing Conduit on Android first. Here’s the order we have in mind for the rollout.</p>
+<ol class="devices" aria-label="Proposed platform rollout">
+<li>
+<svg viewBox="0 0 48 48" aria-hidden="true"><rect x="12" y="4" width="24" height="40" rx="5"/><path d="M21 39h6M17 26v-2a7 7 0 0 1 14 0v2zM20 18l-2-3m10 3 2-3M21 22h.2m5.6 0h.2"/></svg>
+<h3>Android</h3><span>In testing</span></li>
+<li>
+<svg viewBox="0 0 48 48" aria-hidden="true"><rect x="12" y="4" width="24" height="40" rx="6"/><path d="M21 9h6m-8 30h10"/></svg>
+<h3>iPhone</h3><span>Planned next</span></li>
+<li>
+<svg viewBox="0 0 48 48" aria-hidden="true"><rect x="10" y="10" width="28" height="28" rx="8"/><path d="M15 10l2-7h14l2 7M15 38l2 7h14l2-7m8-22v5M16 23v2m4-5v8m4-11v14m4-11v8m4-5v2"/></svg>
+<h3>Apple Watch</h3><span>Planned</span></li>
+<li>
+<svg viewBox="0 0 48 48" aria-hidden="true"><rect x="8" y="4" width="32" height="40" rx="4"/><path d="M18 39h12M24 8h.1"/></svg>
+<h3>iPad</h3><span>Planned</span></li>
+</ol>
+<p class="wrist">Imagine hearing your call sign, raising your wrist and pressing to talk. That’s what we want to bring to Apple Watch.</p>
+<p class="availability">Public downloads aren’t available yet. Follow beta updates and share your ideas on Discord.</p>
+<a class="primary" href="https://discord.gg/qA8uEFPEtJ">Join the Discord ↗</a>
+</section>
 </main>
 <footer><img width="119" height="28" src="logo.svg" alt="Conduit"><span>Built by W3PTT</span><a href="https://github.com/codebooker/ConduitApp">GitHub</a><a href="#top">Back to top ↑</a></footer>
 </body></html>

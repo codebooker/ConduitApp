@@ -112,3 +112,22 @@ footer{gap:15px;flex-wrap:wrap}footer span{order:3;width:100%}}
 @media(max-width:360px){.phone{padding:11px;font-size:13px}.switcher button:nth-child(2){font-size:16px}.line,.controls button,.tabs button{font-size:11px}.receive{font-size:13px}.apphead img{width:92px}}
 
 .jump{display:inline-block;margin-top:16px;color:var(--mint)}
+
+.devices{list-style:none;display:grid;grid-template-columns:repeat(4,1fr);max-width:900px;margin:44px auto 36px;padding:0}
+.devices li{position:relative}
+.devices li+li:before{content:"";position:absolute;top:24px;right:calc(50% + 34px);width:calc(100% - 68px);border-top:1px dashed #3c6574}
+.devices svg{display:block;width:48px;margin:auto;fill:none;stroke:var(--mint);stroke-width:2.2;stroke-linejoin:round;stroke-linecap:round}
+.devices h3{margin:10px 0 0;font-size:20px}
+.devices span{font-size:14px;color:var(--muted)}
+.devices li:first-child span{color:var(--mint)}
+.beta .wrist{max-width:615px;color:var(--text);font-size:19px}
+.beta .availability{font-size:15px}
+@media(max-width:620px){
+.devices{grid-template-columns:1fr;max-width:320px;gap:22px;margin:32px auto}
+.devices li{display:flex;align-items:center;gap:10px}
+.devices svg{width:36px;margin:0}
+.devices h3{font-size:17px;margin:0}
+.devices span{margin-left:auto;font-size:13px}
+.devices li+li:before{border:0;border-left:1px dashed #3c6574;left:18px;top:-18px;height:14px;width:0}
+.beta .wrist{font-size:17px}
+}
