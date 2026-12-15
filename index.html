@@ -1,0 +1,69 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Conduit Radio — Digital voice for amateur radio</title>
+<meta name="description" content="Talk on DMR, D-STAR and more from Android. Conduit puts push-to-talk, a logbook and a globe of your contacts in your pocket.">
+<meta name="theme-color" content="#07131f">
+<link rel="canonical" href="https://conduitradio.app/">
+<link rel="icon" href="icon.svg" type="image/svg+xml">
+<link rel="stylesheet" href="style.css">
+<script defer src="radio.js"></script>
+</head>
+<body id="top">
+<header><nav aria-label="Main"><a href="#top"><img src="logo.svg" width="155" height="37" alt="Conduit home"></a>
+<a href="#features">Features</a><a href="#modes">Modes</a><a href="#faq">FAQ</a>
+<a class="outline" href="https://github.com/codebooker/ConduitApp">GitHub <span aria-hidden="true">↗</span></a></nav></header>
+<main>
+<section class="hero">
+<div class="intro"><div class="eyebrow"><i></i> Android beta in development</div>
+<h1>Digital voice.<br><em>Anywhere.</em></h1>
+<p>Join a DMR talkgroup or a D-STAR reflector from your Android phone. All you need is an internet connection and your radio credentials.</p>
+<div class="actions"><a class="primary" href="#features">Explore Conduit <span aria-hidden="true">↓</span></a><a href="#beta">Beta status <span aria-hidden="true">→</span></a></div>
+</div>
+<div class="visual">
+<svg class="earth" viewBox="0 0 800 800" aria-hidden="true">
+<defs><radialGradient id="ocean" cx=".45" cy=".5" r=".56"><stop stop-color="#081e30"/><stop offset=".8" stop-color="#0d3545"/><stop offset="1" stop-color="#155d68"/></radialGradient>
+<circle id="pin" r="5" fill="#baffee" stroke="#46f1d4" stroke-width="15" stroke-opacity=".21"/></defs>
+<circle cx="400" cy="400" r="351" fill="url(#ocean)" stroke="#378696"/>
+<image href="land.svg" width="800" height="800"/>
+<g fill="none" stroke="#58ebd0" stroke-width="1.5" opacity=".77">
+<path d="M124 319Q355 9 620 232T704 537"/><path d="M620 232Q480 138 124 319Q225 397 248 618"/><path d="M248 618Q335 200 697 349"/><path d="M124 319Q459 652 704 537"/>
+</g>
+<use href="#pin" x="124" y="319"/><use href="#pin" x="620" y="232"/><use href="#pin" x="704" y="537"/><use href="#pin" x="697" y="349"/><use href="#pin" x="248" y="618"/>
+</svg>
+<div class="phone" role="group" aria-label="Interactive radio preview">
+<div class="speaker"></div>
+<div class="apphead"><img src="logo.svg" width="108" height="26" alt="Conduit"><small>RX DEMO</small></div>
+<div class="panel">
+<div aria-live="polite"><b id="mode">BrandMeister DMR</b><strong id="channel">USA · 3100</strong></div>
+<button id="prev" aria-label="Previous favorite">‹</button><button id="next" aria-label="Next favorite">›</button>
+<div id="caller">Receiving · N0ABC</div><div id="meter"></div>
+<div class="stats">RX <span id="db">−12 dBFS</span></div>
+</div>
+<div class="heard">Recently heard</div>
+<div class="row"><b>N0ABC</b> <span>Alex</span>19:42</div>
+<div class="row"><b>K1XYZ</b> <span>Sam</span>19:39</div>
+<div class="row"><b>W0DEMO</b> <span>Chris</span>19:34</div>
+<div class="tune"><span aria-hidden="true">‹ &nbsp; ›</span> Try the arrows to tune</div>
+</div></div>
+</section>
+<section class="strip" id="modes"><h2>Radio modes & networks</h2><ul><li>DMR</li><li>D-STAR</li><li>System Fusion</li><li>P25</li><li>M17</li><li>NXDN</li><li>EchoLink</li><li>AllStarLink</li></ul></section>
+<section class="section" id="features"><div class="label">Inside Conduit</div><h2>From first call to logbook.</h2>
+<div class="cards">
+<article><svg viewBox="0 0 32 32"><path d="M3 13h26M3 23h26M9 9v8m12 2v8M3 5h26M18 2v6"/></svg><h3>Tune across modes</h3><p>Keep talkgroups, reflectors and direct contacts in one favorites list. Moving to another group? Enter its number in Direct Tune.</p></article>
+<article><svg viewBox="0 0 32 32"><rect x="11" y="3" width="10" height="17" rx="5"/><path d="M6 15a10 10 0 0 0 20 0M16 25v5m-6 0h12"/></svg><h3>Pick your PTT</h3><p>Talk from the screen, a programmable side key or a compatible Motorola speaker mic. Set microphone gain separately for each mode.</p></article>
+<article><svg viewBox="0 0 32 32"><circle cx="16" cy="16" r="13"/><ellipse cx="16" cy="16" rx="6" ry="13"/><path d="M3 16h26"/></svg><h3>Map your contacts</h3><p>Log a caller and see where you’ve been heard. Explore saved stations on a rotating globe with Maidenhead grids and live daylight shading.</p></article>
+</div></section>
+<section class="section questions" id="faq"><div><div class="label">FAQ</div><h2>Before you <br>key up.</h2></div><div>
+<details open><summary>Do I need a hotspot?</summary><p>Conduit connects directly over Wi-Fi or mobile data. Each network has its own requirements, such as a DMR ID and BrandMeister hotspot security password.</p></details>
+<details><summary>Do I need an amateur radio license?</summary><p>Conduit is designed for licensed amateur radio operators. Setup asks you to confirm your license. Linked repeaters can broadcast your voice over the air. Follow your local rules and each network’s requirements.</p></details>
+<details><summary>Which devices are being tested?</summary><p>Testing focuses on 64-bit ARM Android devices running Android 10 or later, including the Sonim RS60 and Samsung Galaxy phones. The Motorola PMMN4096B speaker microphone has been tested in Kodiak mode.</p></details>
+<details><summary>Can I use my existing logbook?</summary><p>Keep contacts locally, export CSV, or connect World Radio League or QRZ Logbook. QRZ API access requires an eligible subscription. You can also transfer your setup between Android devices.</p></details>
+<details><summary>Is every mode ready?</summary><p>BrandMeister DMR and D-STAR REF have seen the most two-way testing. Other modes and networks are still being evaluated. The preview above uses sample stations and never transmits.</p></details>
+</div></section>
+<section class="section beta" id="beta"><div class="label">Release status</div><h2>Android beta in development</h2><p>We’re testing audio, network changes and device upgrades. Public downloads aren’t available yet. We’ll post beta news here.</p><a class="primary" href="https://github.com/codebooker/ConduitApp">Visit the project on GitHub ↗</a></section>
+</main>
+<footer><img width="119" height="28" src="logo.svg" alt="Conduit"><span>Map data · Natural Earth</span><a href="#top">Back to top ↑</a></footer>
+</body></html>

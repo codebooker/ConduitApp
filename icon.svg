@@ -1,0 +1,6 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1280" height="1280" viewBox="0 0 128 128" role="img" aria-label="Conduit">
+<rect width="128" height="128" fill="#081926"/>
+<g transform="translate(19 14)"><defs><linearGradient id="signal" x1="0" y1="6" x2="0" y2="94" gradientUnits="userSpaceOnUse"><stop stop-color="#67F5BD"/><stop offset="1" stop-color="#23C8F2"/></linearGradient></defs>
+<path fill="url(#signal)" d="M81.3 21.6 A45 45 0 1 0 81.3 78.4 L68.1 67.7 A28 28 0 1 1 68.1 32.3 Z"/>
+<path fill="none" stroke="#F3FCFF" stroke-width="10" stroke-linecap="round" d="M35 46V54 M51 34V66 M67 42V58 M83 47V53"/>
+</g></svg>
