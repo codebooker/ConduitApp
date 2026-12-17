@@ -88,3 +88,26 @@ render();
 document.querySelectorAll('[data-open]').forEach(link=>{
  link.onclick=()=>{page=link.dataset.open;render()};
 });
+
+// A static trace behind the preview. Redraw only when its size changes.
+const wave = $('#wave');
+new ResizeObserver(() => {
+ const w=wave.clientWidth, h=wave.clientHeight, scale=Math.min(devicePixelRatio,2);
+ if(!w || !h)return;
+ wave.width=w*scale;
+ wave.height=h*scale;
+ const ctx=wave.getContext('2d');
+ ctx.scale(scale,scale);
+ for(let i=0;i<36;i++){
+  const t=i/35;
+  ctx.strokeStyle='rgba(87,213,202,.38)';
+  ctx.beginPath();
+  for(let x=0;x<=w;x+=2){
+   const u=x/w;
+   const amplitude=150*Math.sin(Math.PI*u)**.8;
+   const y=amplitude*Math.sin(18*u+t*2.8)*Math.cos(9*u-t*3.1);
+   ctx.lineTo(x,h/2+y);
+  }
+  ctx.stroke();
+ }
+}).observe(wave);
