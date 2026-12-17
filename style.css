@@ -113,6 +113,15 @@ footer a:first-of-type{margin-right:auto}
 .map button:after{content:'';display:block;border-radius:50%;width:10px;height:10px;background:#ffd076;border:2px solid white;box-shadow:0 0 0 5px #ffcc7144}
 .map button[aria-pressed=true]:after{background:var(--mint);box-shadow:0 0 0 6px #60ffdd55}
 .selected{text-align:center;padding:5px}
+/* Keep the preview and caption in view on shorter laptop displays. */
+@media(min-width:761px) and (max-height:829px){
+ .hero{padding-top:32px}
+ .phone{zoom:.92}
+}
+@media(min-width:761px) and (max-height:755px){
+ .hero{padding-top:24px}
+ .phone{zoom:.88}
+}
 @media(max-width:1050px){#wave{display:none}}
 @media(max-width:900px){
  .devices{grid-template-columns:1fr 1fr;gap:24px}
