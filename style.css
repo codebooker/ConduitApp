@@ -29,7 +29,7 @@ h1{font-size:clamp(48px,5.65vw,78px)}
 .caption{font-size:14px;margin-top:23px;color:#afc1c6}
 .phone{position:relative;width:min(326px,95%);font-size:14px;background:#08141e;color:white;padding:14px;border-radius:36px;box-shadow:0 0 0 5px #03090e,0 0 0 7px #557078,0 0 0 9px #142732;scroll-margin:28px}
 #beta{background:#e2ede8;color:var(--ink);padding:35px 0}
-.devices{display:grid;grid-template-columns:repeat(4,1fr);margin:24px 0}
+.devices{display:grid;grid-template-columns:repeat(3,1fr);row-gap:24px;margin:24px 0}
 .devices li{display:grid;grid-template-columns:auto 1fr;align-items:center;column-gap:13px}
 .devices svg{grid-row:span 2;fill:none;stroke:currentColor;stroke-width:2;width:46px}
 .devices h3{font-size:21px;font-weight:600}
