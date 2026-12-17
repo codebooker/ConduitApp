@@ -18,6 +18,24 @@ const $=s=>document.querySelector(s), screenEl=$('#screen');
 const button=(name,label,extra='')=>`<button data-action="${name}" ${extra}>${label}</button>`;
 const row=(title,value)=>`<div class="line"><span>${title}</span><b>${value}</b></div>`;
 const contacts=new Map([[2,1],[3,3],[4,4]]);
+const delivery=new Map([...contacts.keys()].map(i=>[i,{qrz:true,wrl:true}]));
+const logOptions={qrz:true,wrl:true};
+const directions=['N','NE','E','SE','S','SW','W','NW'];
+const ticks=Array.from({length:24},(_,i)=>
+ `<path transform="rotate(${i*15} 100 100)" stroke="${i?'#a2b2be':'currentColor'}" d="M100 12V${i%6?20:30}"/>`).join('');
+function compass(call,grid,bearing,distance){
+ return `<div class="bearing"><svg viewBox="0 0 200 200" aria-hidden="true">
+  <g fill="none" stroke-width="5"><circle cx="100" cy="100" r="88" stroke="#385265"/>${ticks}</g>
+  <path transform="rotate(${bearing} 100 100)" fill="currentColor" d="M100 36L139 145 100 120 61 145Z"/></svg>
+  <div><strong>${call} · ${grid}</strong>${bearing}° ${directions[Math.round(bearing/45)%8]} · ≈${distance.toLocaleString('en-US')} km</div></div>`;
+}
+function logRow(i,g){
+ const [mode,channel]=stations[g], {qrz,wrl}=delivery.get(i);
+ const time=['19:42','19:39','19:30','19:33','19:36'][i];
+ return button('contact'+i,`<span><strong>${description(i)}</strong><b>${qrz?'QRZ sent':'Saved'} ›</b></span>
+ <small>${mode.replace('BrandMeister ','')} · ${channel} · 70 cm</small>
+ <span><small>Dec 14, 2026 · ${time} UTC</small><small>${wrl?'WRL synced':''}</small></span>`,'class="entry"');
+}
 const prefs={'Caller compass':true,'Voice announcements':false,'Automatic leveling':true,'Recording':false,'Transcription':false};
 let page='Home', group=0, person=0, muted=false, linked=true, selected=2;
 const description=i=>people[i][0]+' · '+people[i][1];
@@ -95,11 +113,11 @@ function render(){
     <b>${mode}</b>
     <div class="switcher">${button('prev','‹','aria-label="Previous favorite"')}${button('Favorites',channel)}${button('next','›','aria-label="Next favorite"')}</div>
     <div class="receive" aria-live="polite">${linked?(muted?'Muted':'Receiving')+' · '+name+' · '+call:'Offline'}</div>
-    ${linked&&prefs['Caller compass']?`<div class="bearing"><span style="transform:rotate(${bearing}deg)">↑</span> ${grid} · ${distance.toLocaleString('en-US')} km · ${bearing}°</div>`:''}
+    ${linked&&prefs['Caller compass']?compass(call,grid,bearing,distance):''}
     ${linked?`<div class="meter"><b>RX</b><div id="meter" aria-hidden="true"></div><span id="db"></span></div>
     ${button('Stats','Packet loss &nbsp; 0.4% &nbsp; · &nbsp; Stats ›')}`:'<p>Connect to resume the demo.</p>'}
    </div>
-   ${linked?button('log',contacts.has(person)?'View '+call+' in logbook':'Log '+call,'class="log"'):''}
+   ${linked?button('log',contacts.has(person)?call+' · '+(delivery.get(person).qrz?'QRZ sent':'Saved')+' ›':'Log '+call,'class="log" aria-live="polite"'):''}
    <div class="heard">Recently heard</div>
    ${[0,1,2].map((offset)=>{const n=(person+offset)%people.length;return row(description(n),'19:'+(42-3*offset))}).join('')}
    ${linked?button('ptt','Hold to talk · '+channel,'class="accent" aria-label="Hold to talk in the demo" aria-pressed="false"'):''}
@@ -107,8 +125,14 @@ function render(){
  }else if(page==='Favorites'){
   view=title('Favorites')+stations.map(([m,c],i)=>button('group'+i,`<span>${c}<small>${m}</small></span>${i===group?'✓':'›'}`,'class="item"')).join('');
  }else if(page==='Logbook'){
-  view=title('Logbook')+button('Globe','Contact globe ↗','class="accent"')+`<div class="heard">${contacts.size} saved contacts</div>`+
-  [...contacts].reverse().map(([i,g])=>button('contact'+i,`<span>${description(i)}<small>${stations[g][1]} · ${people[i][2]}</small></span>›`,'class="item"')).join('');
+  view=`<div class="bookhead">${title('Logbook')}${button('Globe','Globe','aria-label="Contact globe"')}${button('Options','Log options')}</div>
+   <div class="heard">${contacts.size} saved contacts</div>`+
+   [...contacts].reverse().map(([i,g])=>logRow(i,g)).join('')+
+   '<p>Sample contacts only. No uploads are made.</p>';
+ }else if(page==='Options'){
+  view=title('Log options')+'<p>Choose what happens when you tap Log on the radio. These settings only affect new demo contacts.</p>'+
+   Object.entries({qrz:'QRZ · Send on Log caller',wrl:'WRL · Automatic sync'}).map(([k,v])=>button(k,v+'<span>'+(logOptions[k]?'On':'Off')+'</span>','class="item" aria-pressed="'+logOptions[k]+'"')).join('')+
+   button('Home','Return to radio','class="accent"')+button('Logbook','Logbook');
  }else if(page==='Globe'){
   view=title('Contact globe')+`<div class="map">${[...contacts.keys()].map(i=>button('pin'+i,'','style="left:'+people[i][5]+'%;top:'+people[i][6]+'%" aria-label="'+description(i)+'" aria-pressed="'+(selected===i)+'"')).join('')}</div>
   <div class="selected" aria-live="polite">${description(selected)} · ${people[selected][2]}</div>`+button('cycle','Next station →','class="accent"');
@@ -117,7 +141,7 @@ function render(){
  }else if(page==='Stats'){
   view=title('Receive snapshot')+row('RX peak before gain','−'+(12+person*2)+' dBFS')+row('Full-scale samples',0)+row('Received packets',498)+row('Missing packets',2)+row('Estimated loss','0.4%')+row('Local queue drops',0)+row('Playback underruns',0)+'<p>The RX meter shows decoded voice before leveling and speaker boost.</p>'+button('Home','Done','class="accent"');
  }else{
-  view=title('Try Conduit')+'<p>Hold the talk button to see the TX meter. Release to listen. Use the arrows to tune across modes or Skip to switch callers.</p><p>Log a caller, then open Logbook → Contact globe to find their pin.</p><p>This is a silent simulation. It never accesses your microphone or sends a transmission.</p>'+button('Home','Try the radio','class="accent"');
+  view=title('Try Conduit')+'<p>Hold the talk button to see the TX meter. Release to listen. Use the arrows to tune across modes or Skip to switch callers.</p><p>Tap Log once to simulate sending a contact to QRZ and WRL. Open Logbook to check delivery or tap Globe to see the pin.</p><p>This is a silent simulation. It never accesses your microphone or sends a transmission.</p>'+button('Home','Try the radio','class="accent"');
  }
  screenEl.innerHTML=view;
  if($('[data-action=ptt]')){
@@ -125,7 +149,7 @@ function render(){
   bindTalk($('[data-action=ptt]'));
  }
  screenEl.scrollTop=0;
- const active=page==='Globe'?'Logbook':page in icons?page:'Home';
+ const active=page==='Globe'||page==='Options'?'Logbook':page in icons?page:'Home';
  document.querySelectorAll('.tabs button').forEach(b=>b.setAttribute('aria-pressed',b.dataset.action===active));
 }
 $('.tabs').innerHTML=Object.entries(icons).map(([label,path])=>button(label,`<svg viewBox="0 0 24 24" aria-hidden="true"><path d="${path}"/></svg>${label}`)).join('');
@@ -141,11 +165,13 @@ $('#demo').onclick=e=>{
  else if(action==='skip')person=(person+1)%people.length;
  else if(action==='log'){
   if(contacts.has(person))page='Logbook';
-  else{contacts.set(person,group);selected=person}
+  else{contacts.set(person,group);delivery.set(person,{...logOptions});selected=person}
  }else if(action.startsWith('contact')||action.startsWith('pin')){
   selected=Number(action.replace(/\D/g,''));page='Globe';
  }else if(action==='cycle'){
   const keys=[...contacts.keys()];selected=keys[(keys.indexOf(selected)+1)%keys.length];
+ }else if(action in logOptions){
+  logOptions[action]=!logOptions[action];
  }else if(action in prefs){
   prefs[action]=!prefs[action];
   if(action==='Transcription'&&prefs[action])prefs.Recording=true;
