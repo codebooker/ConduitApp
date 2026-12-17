@@ -60,7 +60,7 @@ footer a:first-of-type{margin-right:auto}
 .phone button:hover{background:#275269}
 .phone small,.line,.phone p,.bearing{color:#b7ccd8}
 .apphead small,.heard{letter-spacing:.09em;font-weight:bold;font-size:11px}
-#screen{height:426px;overflow:auto;scrollbar-width:thin;scrollbar-color:#28505d transparent;display:flex;flex-direction:column;gap:7px;text-align:left}
+#screen{height:462px;overflow:auto;scrollbar-width:thin;scrollbar-color:#28505d transparent;display:flex;flex-direction:column;gap:5px;text-align:left}
 #screen>*{flex-shrink:0}
 .panel{background:linear-gradient(#1a3444,#122634);border-radius:16px;text-align:center;padding:10px 10px 3px}
 .panel b,.line b{color:var(--mint)}
@@ -70,8 +70,15 @@ footer a:first-of-type{margin-right:auto}
 .receive{border-top:1px solid #355565;padding-top:7px;font-size:15px;font-weight:650}
 .bearing{display:flex;align-items:center;justify-content:center;gap:8px;font-size:13px;margin:5px 0}
 .bearing span{display:inline-grid;place-items:center;color:var(--mint);width:29px;height:29px;border-radius:50%;border:1px solid #54878b;font-size:18px}
-.meter{font-size:12px;gap:9px;margin:9px 0 0}
-#meter{height:13px;flex:1;background:linear-gradient(90deg,#5af0bb,#6addfa var(--level),#345062 var(--level));mask:repeating-linear-gradient(90deg,black 0 5px,transparent 5px 8px)}
+.meter{font-size:12px;gap:7px;margin:6px 0 0;font-variant-numeric:tabular-nums}
+.meter b{width:18px}
+#db{width:62px;text-align:right;white-space:nowrap}
+#meter{height:12px;flex:1;background:linear-gradient(to right,var(--mint) calc(var(--lit)*5%),#345062 0);mask:repeating-linear-gradient(to right,black 0 calc(5% - 2px),transparent calc(5% - 2px) 5%)}
+.phone [data-action=ptt]{touch-action:none;-webkit-touch-callout:none;-webkit-user-select:none;user-select:none;min-height:48px;margin-top:auto;font-size:15px;font-variant-numeric:tabular-nums}
+#screen [data-action=ptt][aria-pressed=true]{background:#ffad43;color:var(--ink)}
+.talking .receive{color:#ffbd69}
+.talking .bearing{color:#c9d4d6;height:29px}
+.phone [data-action=ptt]+.controls{margin-top:0}
 .phone [data-action=Stats]{font-size:12px;min-height:32px}
 .phone .accent{color:#08141e;background:var(--mint)}
 .phone .accent:hover{background:#abfae8}

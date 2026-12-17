@@ -22,7 +22,72 @@ const prefs={'Caller compass':true,'Voice announcements':false,'Automatic leveli
 let page='Home', group=0, person=0, muted=false, linked=true, selected=2;
 const description=i=>people[i][0]+' · '+people[i][1];
 const title=t=>`<h3>${t}</h3>`;
+// Scripted speech levels only. The preview never opens an audio device.
+const levels=[-26,-17,-13,-15,-18,-25,-36,-24,-14,-12,-17,-19,-24,-38,-45,-35,-22,-15,-16,-20,-25,-16,-13,-18,-31];
+const reducedMotion=matchMedia('(prefers-reduced-motion: reduce)');
+function meter(db){
+ const lit=Math.ceil((db+60)/3);
+ $('#meter').style.setProperty('--lit',lit);
+ $('#db').textContent='−'+Math.abs(db)+' dBFS';
+}
+let hold=null;
+function release(){
+ if(!hold)return;
+ const {timer,ptt,label,caller,bearing}=hold;
+ hold=null;
+ clearInterval(timer);
+ ptt.textContent=label;
+ ptt.setAttribute('aria-pressed','false');
+ screenEl.classList.remove('talking');
+ $('.receive').textContent=caller;
+ if(bearing)$('.bearing').replaceChildren(...bearing);
+ $('.meter b').textContent='RX';
+ meter(-12-person*2);
+}
+function press(ptt,input){
+ if(hold)return;
+ const start=performance.now();
+ const update=()=>{
+  const ms=performance.now()-start, seconds=Math.floor(ms/1000);
+  if(seconds>=180){release();return}
+  meter(reducedMotion.matches?-15:levels[Math.floor(ms/120)%levels.length]);
+  const time=Math.floor(seconds/60)+':'+String(seconds%60).padStart(2,'0');
+  const label='TX '+time+'  ·  Release to listen';
+  if(ptt.textContent!==label)ptt.textContent=label;
+ };
+ hold={ptt,input,label:ptt.textContent,caller:$('.receive').textContent,
+       bearing:$('.bearing')?Array.from($('.bearing').childNodes):null,timer:setInterval(update,120)};
+ screenEl.classList.add('talking');
+ $('.receive').textContent='Transmitting (demo)';
+ if(hold.bearing)$('.bearing').textContent='Simulated audio. Microphone off.';
+ $('.meter b').textContent='TX';
+ ptt.setAttribute('aria-pressed','true');
+ update();
+}
+function bindTalk(ptt){
+ ptt.onpointerdown=e=>{
+  if(hold||!e.isPrimary||e.button!==0)return;
+  ptt.setPointerCapture(e.pointerId);
+  press(ptt,e.pointerId);
+ };
+ ptt.onpointerup=ptt.onpointercancel=ptt.onlostpointercapture=e=>{
+  if(hold?.input===e.pointerId)release();
+ };
+ ptt.oncontextmenu=e=>e.preventDefault();
+ ptt.onkeydown=e=>{
+  if(e.key!==' '&&e.key!=='Enter')return;
+  e.preventDefault();
+  if(!e.repeat)press(ptt,e.key);
+ };
+ ptt.onkeyup=e=>{if(hold?.input===e.key)release()};
+ ptt.onblur=release;
+}
+window.addEventListener('blur',release);
+window.addEventListener('pagehide',release);
+document.addEventListener('visibilitychange',()=>{if(document.hidden)release()});
+
 function render(){
+ release();
  const [mode,channel]=stations[group], [call,name,grid,bearing,distance]=people[person];
  let view='';
  if(page==='Home'){
@@ -31,12 +96,13 @@ function render(){
     <div class="switcher">${button('prev','‹','aria-label="Previous favorite"')}${button('Favorites',channel)}${button('next','›','aria-label="Next favorite"')}</div>
     <div class="receive" aria-live="polite">${linked?(muted?'Muted':'Receiving')+' · '+name+' · '+call:'Offline'}</div>
     ${linked&&prefs['Caller compass']?`<div class="bearing"><span style="transform:rotate(${bearing}deg)">↑</span> ${grid} · ${distance.toLocaleString('en-US')} km · ${bearing}°</div>`:''}
-    ${linked?`<div class="meter"><b>RX</b><div id="meter" style="--level:${78-person*5}%"></div>−${12+person*2} dBFS</div>
+    ${linked?`<div class="meter"><b>RX</b><div id="meter" aria-hidden="true"></div><span id="db"></span></div>
     ${button('Stats','Packet loss &nbsp; 0.4% &nbsp; · &nbsp; Stats ›')}`:'<p>Connect to resume the demo.</p>'}
    </div>
-   ${linked?button('log',contacts.has(person)?'View '+call+' in logbook':'Log '+call,'class="accent"'):''}
+   ${linked?button('log',contacts.has(person)?'View '+call+' in logbook':'Log '+call,'class="log"'):''}
    <div class="heard">Recently heard</div>
    ${[0,1,2].map((offset)=>{const n=(person+offset)%people.length;return row(description(n),'19:'+(42-3*offset))}).join('')}
+   ${linked?button('ptt','Hold to talk · '+channel,'class="accent" aria-label="Hold to talk in the demo" aria-pressed="false"'):''}
    <div class="controls">${linked?button('skip','Skip')+button('mute',muted?'Unmute':'Mute'):''}${button('connect',linked?'Disconnect':'Connect')}</div>`;
  }else if(page==='Favorites'){
   view=title('Favorites')+stations.map(([m,c],i)=>button('group'+i,`<span>${c}<small>${m}</small></span>${i===group?'✓':'›'}`,'class="item"')).join('');
@@ -51,9 +117,13 @@ function render(){
  }else if(page==='Stats'){
   view=title('Receive snapshot')+row('RX peak before gain','−'+(12+person*2)+' dBFS')+row('Full-scale samples',0)+row('Received packets',498)+row('Missing packets',2)+row('Estimated loss','0.4%')+row('Local queue drops',0)+row('Playback underruns',0)+'<p>The RX meter shows decoded voice before leveling and speaker boost.</p>'+button('Home','Done','class="accent"');
  }else{
-  view=title('Try Conduit')+'<p>Tap the arrows to tune across modes. Open Stats to check packet loss or Skip to switch sample callers.</p><p>Log a caller, then open Logbook → Contact globe to find their pin.</p><p>This is a silent simulation. It never accesses your microphone or sends a transmission.</p>'+button('Home','Try the radio','class="accent"');
+  view=title('Try Conduit')+'<p>Hold the talk button to see the TX meter. Release to listen. Use the arrows to tune across modes or Skip to switch callers.</p><p>Log a caller, then open Logbook → Contact globe to find their pin.</p><p>This is a silent simulation. It never accesses your microphone or sends a transmission.</p>'+button('Home','Try the radio','class="accent"');
  }
  screenEl.innerHTML=view;
+ if($('[data-action=ptt]')){
+  meter(-12-person*2);
+  bindTalk($('[data-action=ptt]'));
+ }
  screenEl.scrollTop=0;
  const active=page==='Globe'?'Logbook':page in icons?page:'Home';
  document.querySelectorAll('.tabs button').forEach(b=>b.setAttribute('aria-pressed',b.dataset.action===active));
@@ -62,6 +132,7 @@ $('.tabs').innerHTML=Object.entries(icons).map(([label,path])=>button(label,`<sv
 $('#demo').onclick=e=>{
  const b=e.target.closest('button');if(!b)return;
  const action=b.dataset.action||b.dataset.page;
+ if(action==='ptt')return;
  if(action==='next'||action==='prev'||action.startsWith('group')){
   group=action.startsWith('group')?Number(action.slice(5)):(group+(action==='next'?1:-1)+stations.length)%stations.length;
   person=group%people.length;page='Home';
