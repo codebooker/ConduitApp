@@ -36,7 +36,7 @@ function logRow(i,g){
  <small>${mode.replace('BrandMeister ','')} · ${channel} · 70 cm</small>
  <span><small>Dec 14, 2026 · ${time} UTC</small><small>${wrl?'WRL synced':''}</small></span>`,'class="entry"');
 }
-const prefs={'Caller compass':true,'Voice announcements':false,'Automatic leveling':true,'Recording':false,'Transcription':false};
+const prefs={'Listen only':false,'Caller compass':true,'Voice announcements':false,'Automatic leveling':true,'Recording':false,'Transcription':false};
 let page='Home', group=0, person=0, muted=false, linked=true, selected=2;
 const description=i=>people[i][0]+' · '+people[i][1];
 const title=t=>`<h3>${t}</h3>`;
@@ -62,8 +62,13 @@ function release(){
  $('.meter b').textContent='RX';
  meter(-12-person*2);
 }
+function talkBlock(){
+ if(!linked)return 'Offline';
+ if(prefs['Listen only'])return 'Listen only';
+ return muted?'Unmute to talk':'';
+}
 function press(ptt,input){
- if(hold||muted||!linked||!ptt.isConnected)return;
+ if(hold||talkBlock()||!ptt.isConnected)return;
  const start=performance.now();
  const update=()=>{
   const ms=performance.now()-start, seconds=Math.floor(ms/1000);
@@ -84,7 +89,7 @@ function press(ptt,input){
 }
 function bindTalk(ptt){
  ptt.onpointerdown=e=>{
-  if(hold||muted||!linked||!e.isPrimary||e.button!==0)return;
+  if(hold||talkBlock()||!e.isPrimary||e.button!==0)return;
   ptt.setPointerCapture(e.pointerId);
   press(ptt,e.pointerId);
  };
@@ -100,6 +105,7 @@ function bindTalk(ptt){
  ptt.onkeyup=e=>{if(hold?.input===e.key)release()};
  ptt.onblur=release;
 }
+window.addEventListener('keydown',e=>{if(e.key==='Escape'&&hold)release()});
 window.addEventListener('blur',release);
 window.addEventListener('pagehide',release);
 document.addEventListener('visibilitychange',()=>{if(document.hidden)release()});
@@ -112,7 +118,7 @@ function render(){
   view=`<div class="panel">
     <b>${mode}</b>
     <div class="switcher">${button('prev','‹','aria-label="Previous favorite"')}${button('Favorites',channel)}${button('next','›','aria-label="Next favorite"')}</div>
-    <div class="receive" aria-live="polite">${linked?(muted?'Muted':'Receiving')+' · '+name+' · '+call:'Offline'}</div>
+    <div class="receive" aria-live="polite">${linked?(muted?'Muted':'Receiving')+' · '+call+' · '+name:'Offline'}</div>
     ${linked&&prefs['Caller compass']?compass(call,grid,bearing,distance):''}
     ${linked?`<div class="meter"><b>RX</b><div id="meter" aria-hidden="true"></div><span id="db"></span></div>
     ${button('Stats','Packet loss &nbsp; 0.4% &nbsp; · &nbsp; Stats ›')}`:'<p>Connect to resume the demo.</p>'}
@@ -120,7 +126,7 @@ function render(){
    ${linked?button('log',contacts.has(person)?'Demo · '+call+' · '+(delivery.get(person).qrz?'QRZ sent':'Saved')+' ›':'Log '+call,'class="log" aria-live="polite"'):''}
    <div class="heard">Recently heard</div>
    ${[0,1,2].map((offset)=>{const n=(person+offset)%people.length;return row(description(n),'19:'+(42-3*offset))}).join('')}
-   ${linked?muted?button('ptt','Unmute to talk','disabled'):button('ptt','Hold to talk · '+channel,'class="accent" aria-label="Hold to talk in the demo" aria-pressed="false"'):''}
+   ${linked?talkBlock()?button('ptt',talkBlock(),'disabled'):button('ptt','Hold to talk · '+channel,'class="accent" aria-label="Hold to talk in the demo" aria-pressed="false"'):''}
    <div class="controls">${linked?button('skip','Skip')+button('mute',muted?'Unmute':'Mute'):''}${button('connect',linked?'Disconnect':'Connect')}</div>`;
  }else if(page==='Favorites'){
   view=title('Favorites')+stations.map(([m,c],i)=>button('group'+i,`<span>${c}<small>${m}</small></span>${i===group?'✓':'›'}`,'class="item"')).join('');
@@ -137,7 +143,7 @@ function render(){
   view=title('Contact globe')+`<div class="map">${[...contacts.keys()].map(i=>button('pin'+i,'','style="left:'+people[i][5]+'%;top:'+people[i][6]+'%" aria-label="'+description(i)+'" aria-pressed="'+(selected===i)+'"')).join('')}</div>
   <div class="selected" aria-live="polite">${description(selected)} · ${people[selected][2]}</div>`+button('cycle','Next station →','class="accent"');
  }else if(page==='Settings'){
-  view=title('Settings')+'<p>Try these sample settings. Changes last until you reload the page.</p>'+Object.keys(prefs).map(k=>button(k,k+'<span>'+(prefs[k]?'On':'Off')+'</span>','class="item" aria-pressed="'+prefs[k]+'"')).join('')+button('Home','Return to radio');
+  view=title('Settings')+'<p>Listen only blocks the talk button. Reload to reset these sample settings.</p>'+Object.keys(prefs).map(k=>button(k,k+'<span>'+(prefs[k]?'On':'Off')+'</span>','class="item" aria-pressed="'+prefs[k]+'"')).join('')+button('Home','Return to radio','class="accent"');
  }else if(page==='Stats'){
   view=title('Receive snapshot')+row('RX peak before gain','−'+(12+person*2)+' dBFS')+row('Full-scale samples',0)+row('Received packets',498)+row('Missing packets',2)+row('Estimated loss','0.4%')+row('Local queue drops',0)+row('Playback underruns',0)+'<p>The RX meter shows decoded voice before leveling and speaker boost.</p>'+button('Home','Done','class="accent"');
  }else{
@@ -146,7 +152,7 @@ function render(){
  screenEl.innerHTML=view;
  if($('[data-action=ptt]')){
   meter(-12-person*2);
-  if(!muted)bindTalk($('[data-action=ptt]'));
+  if(!talkBlock())bindTalk($('[data-action=ptt]'));
  }
  screenEl.scrollTop=0;
  const active=page==='Globe'||page==='Options'?'Logbook':page in icons?page:'Home';
@@ -156,6 +162,7 @@ $('.tabs').innerHTML=Object.entries(icons).map(([label,path])=>button(label,`<sv
 $('#demo').onclick=e=>{
  const b=e.target.closest('button');if(!b)return;
  const action=b.dataset.action||b.dataset.page;
+ const saving=action==='log'&&!contacts.has(person);
  if(action==='ptt')return;
  if(action==='next'||action==='prev'||action.startsWith('group')){
   group=action.startsWith('group')?Number(action.slice(5)):(group+(action==='next'?1:-1)+stations.length)%stations.length;
@@ -178,7 +185,24 @@ $('#demo').onclick=e=>{
   if(!prefs.Recording)prefs.Transcription=false;
  }else page=action;
  const keyboard=e.detail===0;render();
- if(keyboard&&!b.isConnected)(screenEl.querySelector('[data-action="'+action+'"]')||screenEl).focus({preventScroll:true});
+ if(saving){
+  const results=['Saved locally'];
+  if(logOptions.qrz)results.push('QRZ sent');
+  if(logOptions.wrl)results.push('WRL synced');
+  $('#demo-status').textContent='Demo '+people[person][0]+'. '+results.join('. ');
+  $('.log').classList.add('saved');
+ }else if(page==='Home'){
+  $('#demo-status').textContent=$('.receive').textContent+' '+talkBlock();
+ }else{
+  $('#demo-status').textContent=$('#screen h3')?.textContent||page;
+ }
+ if(keyboard){
+  const target=screenEl.querySelector('[data-action="'+action+'"]');
+  if(!b.isConnected||b.closest('.tabs')||action==='Guide'){
+   (target||screenEl).focus({preventScroll:true});
+   if(target)target.scrollIntoView({block:'nearest'});
+  }
+ }
 };
 render();
 $('[data-page=Guide]').hidden=false;

@@ -171,3 +171,13 @@ footer .wrap{flex-wrap:wrap}
 .privacy h2{font-size:1.4rem;margin-top:2em;scroll-margin-top:1em}
 .privacy p{margin:1em 0;color:#c9d4d6}
 .privacy a{color:var(--mint)}
+.visually-hidden{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%);white-space:nowrap}
+.phone button:focus-visible{outline-offset:-3px}
+.phone .bookhead [data-action=Options]{color:white}
+.phone .item{gap:10px}
+.phone .item span:last-child{flex-shrink:0}
+@media(prefers-reduced-motion:no-preference){
+ .tabs button{transition:background-color 180ms ease-out}
+ .phone .saved{animation:confirm-save 450ms ease-out}
+ @keyframes confirm-save{from{background:#236052}to{background:#152b39}}
+}
