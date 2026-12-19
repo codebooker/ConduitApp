@@ -131,6 +131,16 @@ window.addEventListener('blur',release);
 window.addEventListener('pagehide',release);
 document.addEventListener('visibilitychange',()=>{if(document.hidden)release()});
 
+const helpButton=$('[data-page=Guide]');
+let helpOrigin=null;
+const tips={
+ Favorites:['Favorites','Choose a channel to return to the radio. The arrows on Home step through these same favorites.'],
+ Logbook:['Logbook','Select a contact to find it on the globe. Open Log options to change where the next sample contact is saved.'],
+ Globe:['Contact globe','Choose a pin to see the call sign and grid. Use Next station to reach contacts whose pins overlap.'],
+ Options:['Log options','QRZ and WRL work independently. Turn both off to simulate saving only on this device. Earlier contacts keep their delivery history.'],
+ Settings:['Settings','Turn off Listen only to try the talk button. Transcription needs recording, so switching on transcription also enables recording.'],
+ Stats:['Receive snapshot','Missing packets show gaps in the incoming stream. A playback underrun means the player ran out of audio. The RX meter measures incoming voice before volume adjustments.']
+};
 function render(scrollTop=0){
  release();
  const [mode,channel]=stations[group], [call,name,grid,bearing,distance]=people[person];
@@ -167,16 +177,21 @@ function render(scrollTop=0){
   view=title('Settings')+'<p>Listen only blocks the talk button. Reload to reset these sample settings.</p>'+Object.keys(prefs).map(k=>button(k,k+'<span>'+(prefs[k]?'On':'Off')+'</span>','class="item" aria-pressed="'+prefs[k]+'"')).join('')+button('Home','Return to radio','class="accent"');
  }else if(page==='Stats'){
   view=title('Receive snapshot')+row('RX peak before gain','−'+(12+person*2)+' dBFS')+row('Full-scale samples',0)+row('Received packets',498)+row('Missing packets',2)+row('Estimated loss','0.4%')+row('Local queue drops',0)+row('Playback underruns',0)+'<p>The RX meter shows decoded voice before leveling and speaker boost.</p>'+button('Home','Done','class="accent"');
+ }else if(helpOrigin && tips[helpOrigin.page]){
+  const [name,tip]=tips[helpOrigin.page];
+  view=title(name)+'<p>'+tip+'</p><p>This demo uses sample stations. Changes last until you reload the page.</p>'+button('returnHelp','Back to '+name,'class="accent"');
  }else{
-  view=title('Try Conduit')+'<p>Hold the talk button to see MIC change to TX. Release to listen. A screen reader activation plays a three-second visual preview. Use the arrows to tune across modes or Skip to switch callers.</p><p>Tap Log once to simulate sending a contact to QRZ and WRL. Open Logbook to check delivery or tap Globe to see the pin.</p><p>This is a silent simulation. It never accesses your microphone or sends a transmission.</p>'+button('Home','Try the radio','class="accent"');
+  view=title('Try Conduit')+'<p>Hold the talk button to see MIC change to TX. Release to listen. A screen reader activation plays a three-second visual preview. Use the arrows to tune across modes or Skip to switch callers.</p><p>Tap Log once to simulate sending a contact to QRZ and WRL. Open Logbook to check delivery or tap Globe to see the pin.</p><p>This is a silent simulation. It never accesses your microphone or sends a transmission.</p>'+(helpOrigin?button('returnHelp','Back to radio','class="accent"'):button('Home','Try the radio','class="accent"'));
  }
+ helpButton.textContent=page==='Guide'?'Done':'Help';
  screenEl.innerHTML=view;
  if($('[data-action=ptt]')){
   meter(-12-person*2);
   if(!talkBlock())bindTalk($('[data-action=ptt]'));
  }
  screenEl.scrollTop=scrollTop;
- const active=page==='Globe'||page==='Options'?'Logbook':page in icons?page:'Home';
+ const section=helpOrigin?.page||page;
+ const active=section==='Globe'||section==='Options'?'Logbook':section in icons?section:'Home';
  document.querySelectorAll('.tabs button').forEach(b=>b.setAttribute('aria-pressed',b.dataset.action===active));
 }
 $('.tabs').innerHTML=Object.entries(icons).map(([label,path])=>button(label,`<svg viewBox="0 0 24 24" aria-hidden="true"><path d="${path}"/></svg>${label}`)).join('');
@@ -184,6 +199,10 @@ $('#demo').onclick=e=>{
  const b=e.target.closest('button');if(!b)return;
  const action=b.dataset.action||b.dataset.page;
  const previousPage=page;
+ const returning=page==='Guide'&&(action==='returnHelp'||action==='Guide');
+ const origin=helpOrigin;
+ if(action==='Guide'&&!returning)helpOrigin={page,offset:screenEl.scrollTop};
+ else helpOrigin=null;
  const saving=action==='log'&&!contacts.has(person);
  if(action==='ptt')return;
  if(action==='next'||action==='prev'||action.startsWith('group')){
@@ -205,9 +224,9 @@ $('#demo').onclick=e=>{
   prefs[action]=!prefs[action];
   if(action==='Transcription'&&prefs[action])prefs.Recording=true;
   if(!prefs.Recording)prefs.Transcription=false;
- }else page=action;
+ }else page=returning?(origin?.page||'Home'):action;
  const keyboard=e.detail===0;
- render(page===previousPage&&screenEl.contains(b)?screenEl.scrollTop:0);
+ render(returning&&origin?origin.offset:page===previousPage&&screenEl.contains(b)?screenEl.scrollTop:0);
  // On short screens the tab bar can be a full viewport below the
  // heading. Reveal the new page without jumping on in-place edits.
  if(page!==previousPage||b.closest('.tabs')){
@@ -226,6 +245,7 @@ $('#demo').onclick=e=>{
   $('#demo-status').textContent=$('#screen h3')?.textContent||page;
  }
  if(keyboard){
+  if(returning){helpButton.focus();return}
   const target=screenEl.querySelector('[data-action="'+action+'"]');
   if(!b.isConnected||b.closest('.tabs')||action==='Guide'){
    (target||screenEl).focus({preventScroll:true});
@@ -234,10 +254,13 @@ $('#demo').onclick=e=>{
  }
 };
 render();
-$('[data-page=Guide]').hidden=false;
+helpButton.hidden=false;
+$('#demo').addEventListener('keydown',e=>{
+ if(page==='Guide'&&e.key==='Escape'){e.preventDefault();helpButton.click()}
+});
 
 document.querySelectorAll('[data-open]').forEach(link=>{
- link.onclick=()=>{page=link.dataset.open;render();$('#demo-status').textContent=$('#screen h3').textContent};
+ link.onclick=()=>{helpOrigin=null;page=link.dataset.open;render();$('#demo-status').textContent=$('#screen h3').textContent};
 });
 
 // A static trace behind the preview. Redraw only when its size changes.
