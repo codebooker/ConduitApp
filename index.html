@@ -4,12 +4,21 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <title>Conduit Radio — Digital voice for amateur radio</title>
-<meta name="description" content="Talk on DMR, D-STAR and more from your phone. Conduit puts push-to-talk, a logbook and a globe of your contacts in your pocket.">
+<meta name="description" content="Try the interactive Conduit demo. Explore digital voice, a contact globe and one-tap logging. Phone, tablet and desktop apps are in development.">
 <meta name="theme-color" content="#08161c">
+<meta property="og:type" content="website">
+<meta property="og:url" content="https://conduitradio.app/">
+<meta property="og:title" content="Conduit Radio — Ham radio over the internet">
+<meta property="og:description" content="Try the interactive radio demo and follow development for phones, tablets and computers.">
+<meta property="og:image" content="https://conduitradio.app/preview.jpg">
+<meta property="og:image:width" content="1200">
+<meta property="og:image:height" content="630">
+<meta property="og:image:alt" content="Conduit demo receiving a sample call on BrandMeister talkgroup 3100">
+<meta name="twitter:card" content="summary_large_image">
 <link rel="canonical" href="https://conduitradio.app/">
 <link rel="icon" href="icon.svg" type="image/svg+xml">
-<link rel="stylesheet" href="style.css?v=8">
-<script defer src="radio.js?v=5"></script>
+<link rel="stylesheet" href="style.css?v=9">
+<script defer src="radio.js?v=6"></script>
 </head>
 <body id="top">
 <header><nav aria-label="Main">
@@ -20,16 +29,21 @@
 <main>
 <section class="hero">
 <div class="intro">
-<h1>Ham radio<br>on your phone</h1>
+<h1>Ham radio<br>over the internet</h1>
 <p>Join a talkgroup, catch up with a net, or call a friend on a reflector. Conduit connects over Wi-Fi or cellular data without a radio or hotspot.</p>
 <div class="actions"><a class="primary" href="#demo" data-open="Guide">Try the demo</a><a href="#beta">Check availability</a></div>
+<p class="practice">Practice with sample stations. Your microphone stays off. Nothing goes on air or into your logbook.</p>
 <div id="modes"><h2>Modes &amp; networks</h2><ul><li>DMR</li><li>D-STAR</li><li>System Fusion</li><li>P25</li><li>M17</li><li>NXDN</li><li>EchoLink</li><li>AllStarLink</li><li>IAX Direct</li></ul></div>
 </div>
 <div class="visual"><canvas aria-hidden="true" id="wave"></canvas>
 <div id="demo" class="phone" role="group" aria-label="Interactive Conduit preview with fictional sample stations" tabindex="-1">
 <div class="speaker"></div>
-<div class="apphead"><img src="logo.svg" width="103" height="24" alt="Conduit"><small>DEMO</small><button data-page="Guide">Help</button></div>
-<div id="screen" tabindex="-1"></div>
+<div class="apphead"><img src="logo.svg" width="103" height="24" alt="Conduit"><small>DEMO</small><button data-page="Guide" hidden>Help</button></div>
+<div id="screen" tabindex="-1">
+<div class="fallback"><h2>Radio demo</h2>
+<p>Try tuning a talkgroup, holding the talk button and logging a sample contact.</p>
+<p>If the controls don’t appear, enable JavaScript and <a href="/?retry=1#demo">reload the demo</a> or <a href="#faq">read the FAQ</a>.</p></div>
+</div>
 <div class="tabs" role="group" aria-label="Demo navigation"></div>
 </div>
 <small class="caption">Interactive preview with sample calls</small>
@@ -49,13 +63,13 @@
 <h3>Apple Watch</h3><span>Pre-alpha</span></li>
 <li>
 <svg viewBox="0 0 48 48" aria-hidden="true"><rect x="8" y="4" width="32" height="40" rx="4"/><path d="M18 39h12M24 8h.1"/></svg>
-<h3>iPad</h3><span>Planned</span></li>
+<h3>iPad</h3><span>In development</span></li>
 <li>
 <svg viewBox="0 0 48 48" aria-hidden="true"><rect x="3" y="7" width="42" height="27" rx="2"/><path d="M24 34v7m-10 0h20M19 16h10v9H19zM24 16v9m-5-4.5h10"/></svg>
-<h3>Windows PC</h3><span>Planned</span></li>
+<h3>Windows PC</h3><span>In development</span></li>
 <li>
 <svg viewBox="0 0 48 48" aria-hidden="true"><rect x="6" y="9" width="36" height="25" rx="3"/><path d="M2 34h44l-3 4H5zM21 12h6"/></svg>
-<h3>Mac</h3><span>Planned</span></li>
+<h3>Mac</h3><span>In development</span></li>
 </ol>
 <p>Public downloads aren’t available yet. <a href="https://discord.gg/qA8uEFPEtJ">Follow development on Discord</a></p>
 </div></section>
@@ -82,7 +96,7 @@
 <section class="wrap split" id="faq"><div><h2>Before you<br>key up</h2></div><div>
 <details open><summary>What do I need to get started?</summary><p>You’ll need an amateur radio license, internet access and credentials for the network you choose. For BrandMeister, have your DMR ID and hotspot security password handy.</p></details>
 <details><summary>Can people hear me over the air?</summary><p>Yes. Linked repeaters can broadcast your voice over the air. Follow your local rules and each network’s requirements.</p></details>
-<details><summary>Which devices are you testing?</summary><p>We’re testing on the Sonim RS60, Samsung Galaxy phones, iPhone and Apple Watch SE. The Watch companion is in early testing with a paired iPhone.</p></details>
+<details><summary>Which devices are you testing?</summary><p>We’re testing on the Sonim RS60, Samsung Galaxy phones, iPhone, iPad, Apple Watch SE and Mac. Windows testing is also underway. The Watch companion is in early testing with a paired iPhone.</p></details>
 <details><summary>Can I use a physical push-to-talk button?</summary><p>We’ve tested the TIDRADIO TID-MIC on Android and iPhone, and the Motorola PMMN4096B in Kodiak mode on Android. You can also use the on-screen button.</p></details>
 <details><summary>Can I use my existing logbook?</summary><p>With automatic uploads enabled, tap Log once to save the contact and send it to QRZ Logbook. You can also sync with World Radio League, save locally or export a CSV file. QRZ API access requires an eligible subscription. You can transfer your setup between Android and iPhone.</p></details>
 <details><summary>How do I scan my World Radio League key?</summary><p>Open the <a href="wrl/">WRL QR tool</a> on a private computer or <a href="wrl/" download="Conduit-WRL.html">download it for offline use</a>. Paste your WRL API key there, then choose Scan WRL key in Conduit’s World Radio League Logbook settings. The code contains your full key. Clear it after scanning.</p></details>

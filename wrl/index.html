@@ -1,5 +1,5 @@
 <!doctype html><html lang="en"><head><meta charset="utf-8">
-<meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'unsafe-inline'; script-src 'sha256-Ul9SZV2PnwETN9Kn9GBOYR5MGXjt87ePrF9C1603Ca8='; connect-src 'none'; base-uri 'none'; form-action 'none'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'unsafe-inline'; script-src 'sha256-lME/r3QpZm89AShKopJUCpwjL2x8ZeKV+77m5v53yIU='; connect-src 'none'; base-uri 'none'; form-action 'none'">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Conduit · World Radio League</title>
 <style>
@@ -24,10 +24,10 @@ footer button{width:auto;padding:11px 20px}aside{border-left:3px solid #efc26a;p
 <small>Offline QR tool</small></header>
 <section id="entry"><h1>Connect World Radio League</h1>
 <p>In World Radio League, open <strong>Integrations → Developer API</strong>. Copy your live API key and paste it here.</p>
-<label for="key">WRL API key</label><input id="key" type="password" autocomplete="off" spellcheck="false" placeholder="wrl_live_…">
+<aside id="warning">You can disconnect from the internet now. Anyone who scans the code can read your full key. Keep your screen private and replace the clipboard contents after pasting.</aside>
+<label for="key">WRL API key</label><input id="key" aria-describedby="warning" type="password" autocomplete="off" spellcheck="false" placeholder="wrl_live_…">
 <div id="error" role="alert"></div><button id="go">Show QR code</button>
-<p>Your browser generates the code locally. The tool never sends or saves your key. You can disconnect from the internet before pasting.</p>
-<aside>The code contains your full key. Keep the screen private, avoid screenshots and replace your clipboard contents after pasting.</aside></section>
+<p>Your browser generates the code locally. The tool never sends or saves your key.</p></section>
 <section id="view" hidden><h1>Scan with Conduit</h1>
 <p>Open <strong>Settings → Logbook → World Radio League Logbook → Scan WRL key</strong> on your phone. Then tap <strong>Check access</strong>.</p>
 <canvas id="qr" aria-label="Private WRL key code"></canvas>
@@ -2389,9 +2389,9 @@ function show(){
  $('clear').focus()
 }
 $('go').onclick=show
-key.onkeydown=e=>{if(e.key==='Enter')show()}
+key.onkeydown=e=>{if(e.key==='Enter'){e.preventDefault();if(!e.repeat)show()}}
 $('clear').onclick=()=>{clear();key.focus()}
-document.addEventListener('keydown',e=>{if(e.key==='Escape')clear()})
+document.addEventListener('keydown',e=>{if(e.key==='Escape'){clear();key.focus()}})
 document.addEventListener('visibilitychange',()=>{if(document.hidden)clear()})
 addEventListener('pagehide',clear)
 addEventListener('pageshow',clear)

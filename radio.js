@@ -63,7 +63,7 @@ function release(){
  meter(-12-person*2);
 }
 function press(ptt,input){
- if(hold)return;
+ if(hold||muted||!linked||!ptt.isConnected)return;
  const start=performance.now();
  const update=()=>{
   const ms=performance.now()-start, seconds=Math.floor(ms/1000);
@@ -84,7 +84,7 @@ function press(ptt,input){
 }
 function bindTalk(ptt){
  ptt.onpointerdown=e=>{
-  if(hold||!e.isPrimary||e.button!==0)return;
+  if(hold||muted||!linked||!e.isPrimary||e.button!==0)return;
   ptt.setPointerCapture(e.pointerId);
   press(ptt,e.pointerId);
  };
@@ -117,10 +117,10 @@ function render(){
     ${linked?`<div class="meter"><b>RX</b><div id="meter" aria-hidden="true"></div><span id="db"></span></div>
     ${button('Stats','Packet loss &nbsp; 0.4% &nbsp; · &nbsp; Stats ›')}`:'<p>Connect to resume the demo.</p>'}
    </div>
-   ${linked?button('log',contacts.has(person)?call+' · '+(delivery.get(person).qrz?'QRZ sent':'Saved')+' ›':'Log '+call,'class="log" aria-live="polite"'):''}
+   ${linked?button('log',contacts.has(person)?'Demo · '+call+' · '+(delivery.get(person).qrz?'QRZ sent':'Saved')+' ›':'Log '+call,'class="log" aria-live="polite"'):''}
    <div class="heard">Recently heard</div>
    ${[0,1,2].map((offset)=>{const n=(person+offset)%people.length;return row(description(n),'19:'+(42-3*offset))}).join('')}
-   ${linked?button('ptt','Hold to talk · '+channel,'class="accent" aria-label="Hold to talk in the demo" aria-pressed="false"'):''}
+   ${linked?muted?button('ptt','Unmute to talk','disabled'):button('ptt','Hold to talk · '+channel,'class="accent" aria-label="Hold to talk in the demo" aria-pressed="false"'):''}
    <div class="controls">${linked?button('skip','Skip')+button('mute',muted?'Unmute':'Mute'):''}${button('connect',linked?'Disconnect':'Connect')}</div>`;
  }else if(page==='Favorites'){
   view=title('Favorites')+stations.map(([m,c],i)=>button('group'+i,`<span>${c}<small>${m}</small></span>${i===group?'✓':'›'}`,'class="item"')).join('');
@@ -146,7 +146,7 @@ function render(){
  screenEl.innerHTML=view;
  if($('[data-action=ptt]')){
   meter(-12-person*2);
-  bindTalk($('[data-action=ptt]'));
+  if(!muted)bindTalk($('[data-action=ptt]'));
  }
  screenEl.scrollTop=0;
  const active=page==='Globe'||page==='Options'?'Logbook':page in icons?page:'Home';
@@ -181,6 +181,7 @@ $('#demo').onclick=e=>{
  if(keyboard&&!b.isConnected)(screenEl.querySelector('[data-action="'+action+'"]')||screenEl).focus({preventScroll:true});
 };
 render();
+$('[data-page=Guide]').hidden=false;
 
 document.querySelectorAll('[data-open]').forEach(link=>{
  link.onclick=()=>{page=link.dataset.open;render()};

@@ -158,3 +158,10 @@ footer a:first-of-type{margin-right:auto}
  .actions,nav{font-size:13px;gap:12px}
  .phone{padding:11px;font-size:13px}.switcher button:nth-child(2){font-size:16px}.line,.controls button,.tabs button{font-size:11px}.receive{font-size:13px}.apphead img{width:92px}
 }
+.phone [hidden]{display:none}
+.intro .practice{font-size:15px;line-height:1.45;margin:14px 0 0}
+.practice+#modes{margin-top:26px}
+#screen button:disabled{color:#cfdbdf;background:#21333f;cursor:default}
+.fallback{padding:18px;line-height:1.5}
+.fallback p{margin:1em 0}
+.fallback a{color:var(--mint);text-decoration:underline}
