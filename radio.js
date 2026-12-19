@@ -54,6 +54,8 @@ function release(){
  const {timer,ptt,label,caller,bearing}=hold;
  hold=null;
  clearInterval(timer);
+ for(const el of [ptt,$('.receive'),$('.bearing')])if(el)el.style.minHeight='';
+ ptt.setAttribute('aria-label','Hold to talk in the demo');
  ptt.textContent=label;
  ptt.setAttribute('aria-pressed','false');
  screenEl.classList.remove('talking');
@@ -69,23 +71,35 @@ function talkBlock(){
 }
 function press(ptt,input){
  if(hold||talkBlock()||!ptt.isConnected)return;
- const start=performance.now();
+ const start=performance.now(), preview=input==='preview';
+ // Reserve the resting heights so wrapping text cannot pull the button up
+ // under a finger. offsetHeight stays in CSS pixels under desktop zoom.
+ for(const el of [ptt,$('.receive'),$('.bearing')])if(el)el.style.minHeight=el.offsetHeight+'px';
+ if(preview)ptt.setAttribute('aria-label','Stop talk preview');
+ let ready=false;
  const update=()=>{
   const ms=performance.now()-start, seconds=Math.floor(ms/1000);
-  if(seconds>=180){release();return}
+  if(seconds>=(preview?3:180)){release();return}
+  if(!ready){
+   ready=true;
+   $('.receive').textContent='Transmitting (demo)';
+   $('.meter b').textContent='TX';
+  }
   meter(reducedMotion.matches?-15:levels[Math.floor(ms/120)%levels.length]);
   const time=Math.floor(seconds/60)+':'+String(seconds%60).padStart(2,'0');
-  const label='TX '+time+'  ·  Release to listen';
+  const label='TX '+time+(preview?' · Stop preview':' · Release to listen');
   if(ptt.textContent!==label)ptt.textContent=label;
  };
  hold={ptt,input,label:ptt.textContent,caller:$('.receive').textContent,
        bearing:$('.bearing')?Array.from($('.bearing').childNodes):null,timer:setInterval(update,120)};
  screenEl.classList.add('talking');
- $('.receive').textContent='Transmitting (demo)';
- if(hold.bearing)$('.bearing').textContent='Simulated audio. Microphone off.';
- $('.meter b').textContent='TX';
+ $('.receive').textContent='Preparing (demo)';
+ if(hold.bearing)$('.bearing').textContent='Microphone off';
+ $('.meter b').textContent='MIC';
+ $('#meter').style.setProperty('--lit',0);
+ $('#db').textContent='— dBFS';
+ ptt.textContent='Preparing…';
  ptt.setAttribute('aria-pressed','true');
- update();
 }
 function bindTalk(ptt){
  ptt.onpointerdown=e=>{
@@ -103,6 +117,13 @@ function bindTalk(ptt){
   if(!e.repeat)press(ptt,e.key);
  };
  ptt.onkeyup=e=>{if(hold?.input===e.key)release()};
+ // Assistive controls can send a click without a physical down/up pair.
+ // Keyboard default clicks are suppressed by preventDefault on keydown.
+ ptt.onclick=e=>{
+  if(e.detail!==0||e.pointerType)return;
+  if(hold?.input==='preview')release();
+  else if(!hold)press(ptt,'preview');
+ };
  ptt.onblur=release;
 }
 window.addEventListener('keydown',e=>{if(e.key==='Escape'&&hold)release()});
@@ -147,7 +168,7 @@ function render(){
  }else if(page==='Stats'){
   view=title('Receive snapshot')+row('RX peak before gain','−'+(12+person*2)+' dBFS')+row('Full-scale samples',0)+row('Received packets',498)+row('Missing packets',2)+row('Estimated loss','0.4%')+row('Local queue drops',0)+row('Playback underruns',0)+'<p>The RX meter shows decoded voice before leveling and speaker boost.</p>'+button('Home','Done','class="accent"');
  }else{
-  view=title('Try Conduit')+'<p>Hold the talk button to see the TX meter. Release to listen. Use the arrows to tune across modes or Skip to switch callers.</p><p>Tap Log once to simulate sending a contact to QRZ and WRL. Open Logbook to check delivery or tap Globe to see the pin.</p><p>This is a silent simulation. It never accesses your microphone or sends a transmission.</p>'+button('Home','Try the radio','class="accent"');
+  view=title('Try Conduit')+'<p>Hold the talk button to see MIC change to TX. Release to listen. A screen reader activation plays a three-second visual preview. Use the arrows to tune across modes or Skip to switch callers.</p><p>Tap Log once to simulate sending a contact to QRZ and WRL. Open Logbook to check delivery or tap Globe to see the pin.</p><p>This is a silent simulation. It never accesses your microphone or sends a transmission.</p>'+button('Home','Try the radio','class="accent"');
  }
  screenEl.innerHTML=view;
  if($('[data-action=ptt]')){
@@ -208,7 +229,7 @@ render();
 $('[data-page=Guide]').hidden=false;
 
 document.querySelectorAll('[data-open]').forEach(link=>{
- link.onclick=()=>{page=link.dataset.open;render()};
+ link.onclick=()=>{page=link.dataset.open;render();$('#demo-status').textContent=$('#screen h3').textContent};
 });
 
 // A static trace behind the preview. Redraw only when its size changes.

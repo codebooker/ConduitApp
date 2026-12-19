@@ -81,7 +81,7 @@ footer a:first-of-type{margin-right:auto}
 .entry>small{color:#95d8fa}
 @media(max-width:370px){.phone .entry,.phone .entry strong{font-size:0.75rem}.entry small{font-size:0.6875rem}.phone .bookhead button{font-size:0.75rem}}
 .meter{font-size:0.75rem;gap:7px;margin:6px 0 0;font-variant-numeric:tabular-nums}
-.meter b{width:1.5em}
+.meter b{flex:0 0 2.15em;text-align:left}
 #db{width:5.167em;text-align:right;white-space:nowrap}
 #meter{height:12px;flex:1;background:linear-gradient(to right,var(--mint) calc(var(--lit)*5%),#345062 0);mask:repeating-linear-gradient(to right,black 0 calc(5% - 2px),transparent calc(5% - 2px) 5%)}
 .phone [data-action=ptt]{touch-action:none;-webkit-touch-callout:none;-webkit-user-select:none;user-select:none;min-height:48px;margin-top:auto;font-size:0.9375rem;font-variant-numeric:tabular-nums}
