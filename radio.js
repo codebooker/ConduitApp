@@ -208,6 +208,12 @@ $('#demo').onclick=e=>{
  }else page=action;
  const keyboard=e.detail===0;
  render(page===previousPage&&screenEl.contains(b)?screenEl.scrollTop:0);
+ // On short screens the tab bar can be a full viewport below the
+ // heading. Reveal the new page without jumping on in-place edits.
+ if(page!==previousPage||b.closest('.tabs')){
+  const top=screenEl.getBoundingClientRect().top;
+  if(top<0||top>window.innerHeight-72)screenEl.scrollIntoView({block:'start'});
+ }
  if(saving){
   const results=['Saved locally'];
   if(logOptions.qrz)results.push('QRZ sent');
