@@ -131,7 +131,7 @@ window.addEventListener('blur',release);
 window.addEventListener('pagehide',release);
 document.addEventListener('visibilitychange',()=>{if(document.hidden)release()});
 
-function render(){
+function render(scrollTop=0){
  release();
  const [mode,channel]=stations[group], [call,name,grid,bearing,distance]=people[person];
  let view='';
@@ -175,7 +175,7 @@ function render(){
   meter(-12-person*2);
   if(!talkBlock())bindTalk($('[data-action=ptt]'));
  }
- screenEl.scrollTop=0;
+ screenEl.scrollTop=scrollTop;
  const active=page==='Globe'||page==='Options'?'Logbook':page in icons?page:'Home';
  document.querySelectorAll('.tabs button').forEach(b=>b.setAttribute('aria-pressed',b.dataset.action===active));
 }
@@ -183,6 +183,7 @@ $('.tabs').innerHTML=Object.entries(icons).map(([label,path])=>button(label,`<sv
 $('#demo').onclick=e=>{
  const b=e.target.closest('button');if(!b)return;
  const action=b.dataset.action||b.dataset.page;
+ const previousPage=page;
  const saving=action==='log'&&!contacts.has(person);
  if(action==='ptt')return;
  if(action==='next'||action==='prev'||action.startsWith('group')){
@@ -205,7 +206,8 @@ $('#demo').onclick=e=>{
   if(action==='Transcription'&&prefs[action])prefs.Recording=true;
   if(!prefs.Recording)prefs.Transcription=false;
  }else page=action;
- const keyboard=e.detail===0;render();
+ const keyboard=e.detail===0;
+ render(page===previousPage&&screenEl.contains(b)?screenEl.scrollTop:0);
  if(saving){
   const results=['Saved locally'];
   if(logOptions.qrz)results.push('QRZ sent');
