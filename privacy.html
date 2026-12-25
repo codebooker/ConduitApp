@@ -11,10 +11,31 @@
 <body>
 <header><nav aria-label="Main"><a href="/"><img src="/logo.svg" width="155" height="37" alt="Conduit home"></a><a href="#contact">Contact</a></nav></header>
 <main class="privacy">
-<h1>Privacy &amp; contact</h1>
-<p>Reviewed December 18, 2026</p>
-<p>This page covers conduitradio.app, its demo and the World Radio League QR tool. The installed Conduit apps connect to real radio networks and can send contacts to logbooks you configure.</p>
-<h2>Visiting the site</h2>
+<h1>Privacy policy</h1>
+<p>Effective December 25, 2026</p>
+<p>This policy covers Conduit for iPhone and iPad, including the TestFlight beta, and the Conduit website. Jack (W3PTT) develops Conduit. You don’t need a Conduit account. The app has no advertising or third-party analytics SDKs.</p>
+<p><a href="#app">iPhone and iPad</a> / <a href="#controls">Your choices</a> / <a href="#website">Website and QR tool</a> / <a href="#contact">Contact</a></p>
+<h2 id="app">Using the radio</h2>
+<p>Conduit connects directly to the radio services you choose. Depending on the network, the service, its nodes and other operators may receive your IP address, call sign, radio or node ID, destination, connection times and voice. Services also receive the credentials or authentication information their protocols require. A call sign may identify you through public license records.</p>
+<p>Treat radio conversations as public. Other people can hear, record or relay them. A linked repeater may broadcast your voice over the air. Some protocols send audio without encryption. <strong>The legacy EchoLink directory also receives your password without encryption.</strong> Use a unique password and a trusted network.</p>
+<p>Listening can continue when you lock the screen. With locked push-to-talk enabled, the microphone may stay active between presses. Tap Disconnect to end the radio session. Bluetooth access lets Conduit find and operate compatible accessories.</p>
+<h2>Voice tests, recordings and transcripts</h2>
+<p>The offline voice test uses the microphone for local playback. It does not send the test to a radio network. A network echo test such as Parrot sends your voice to the selected service.</p>
+<p>If you turn on recording, Conduit saves received audio and call details on your device. Transcription downloads a speech model from Hugging Face and runs on your device. Conduit does not send recordings to a transcription service. Obtain any required permission before recording. Deleting a recording in Conduit also deletes its saved transcript.</p>
+<h2>Location and caller information</h2>
+<p>With your permission, Conduit uses your location to calculate a Maidenhead grid on your device. You can enter a grid manually. Saved grids and approximate city locations help place stations on the globe. Widgets and Live Activities can display contact locations, call signs and names where other people can see them.</p>
+<p>Directory downloads and lookups help identify callers and find destinations. Depending on the feature, RadioID and HamDB can receive a radio ID or call sign, including those of other operators in your logbook. Conduit may also request network information from BrandMeister, Pi-Star and AllStarLink. A service you contact can see your IP address.</p>
+<h2>Logbooks and setup transfers</h2>
+<p>Contacts stay on your device unless you send, sync or export them. If configured, QRZ Logbook and World Radio League can receive your API key, both stations’ call signs, time, mode, band and destination. World Radio League can also receive a frequency and contact identifier and return entries from your selected logbook. With automatic uploads on, tapping Log can send a contact immediately.</p>
+<p>Camera access lets you scan setup codes and logbook keys. Device sync uses an encrypted connection between devices on your local network. A transfer can include saved logins, call signs, radio IDs, grids, favorites, contacts and preferences. Compare the displayed numbers and approve only devices you control. The recipient keeps its own copy. Local network access also supports connections to local radio nodes.</p>
+<h2 id="controls">Storage, deletion and your choices</h2>
+<p>Conduit uses local app storage for settings, favorites, contacts and saved recordings, and Apple Keychain for saved credentials. The app and widget share a globe snapshot through Keychain. Conduit does not maintain a central copy of your logbook or recordings. Your device backup settings may affect which data Apple backs up.</p>
+<p>Saved data can remain until you remove or replace it. Turn off lookups, uploads, sync or recording in Conduit to stop future activity. Revoke microphone, camera, Bluetooth, local network or location access in your device’s Settings. Remove saved logins where offered and revoke keys with the issuing service. Deleting the app removes its local container, but Keychain items may persist.</p>
+<p>Deleting data locally does not erase exports, backups, copies on other devices or records kept by network and logbook providers. Remove those separately or contact the provider. Each service sets its own retention and access rules.</p>
+<h2>TestFlight and support</h2>
+<p>Apple processes beta testing information under its <a href="https://testflight.apple.com/#privacy-data">TestFlight privacy notice</a>. Apple may share crash reports, device and build information, usage statistics and feedback with the developer. Feedback can include your email, screenshots and diagnostic logs. Check attachments before sending.</p>
+<p>We use reports to answer questions and fix problems. Messages can remain in the support history after a problem is resolved. Apple and Discord control retention on their own services. See <a href="#contact">how to request deletion</a>.</p>
+<h2 id="website">Visiting the website</h2>
 <p>Cloudflare handles web traffic for this site and may collect page views and performance measurements through <a href="https://developers.cloudflare.com/web-analytics/about/">Cloudflare Web Analytics</a>. We host the site on <a href="https://docs.github.com/en/pages/getting-started-with-github-pages/what-is-github-pages">GitHub Pages</a>. GitHub logs IP addresses for security.</p>
 <h2>Trying the demo</h2>
 <p>The demo uses sample stations and simulated audio levels. Your microphone stays off. No transmission or log entry goes to a radio network, QRZ or World Radio League. The demo keeps changes in page memory. Reloading resets them.</p>
@@ -22,7 +43,8 @@
 <p>The <a href="/wrl/">QR tool</a> runs in your browser. You can disconnect from the internet after opening it. The tool does not send or save your key. Its page policy blocks analytics scripts and outbound data connections.</p>
 <p>Anyone who sees the code can copy your full key. Use a private screen, replace your clipboard contents after pasting, and select <strong>Clear now</strong> after scanning. The code also clears after 90 seconds or when you hide the page.</p>
 <p>Clearing the page doesn’t remove screenshots or clipboard history. If you shared a key by mistake, revoke it in World Radio League.</p>
-<h2 id="contact">Questions or concerns?</h2>
+<h2 id="contact">Privacy questions and deletion requests</h2>
+<p>Contact W3PTT through TestFlight’s Send Beta Feedback or ask for a private conversation in the Conduit Discord. To request access, correction or deletion of information shared with the developer, identify the report and approximate date in a private message. Do not post personal information in a public channel.</p>
 <p>Ask for help in the <a href="https://discord.gg/qA8uEFPEtJ">Conduit Discord</a>. Community messages may be visible to other members. Leave out passwords, API keys, QR codes and personal details.</p>
 <a href="/">Return to Conduit</a>
 </main>
