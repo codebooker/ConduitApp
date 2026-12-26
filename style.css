@@ -34,7 +34,12 @@ h1{font-size:clamp(3rem,5.65vw,4.875rem)}
 .devices svg{grid-row:span 2;fill:none;stroke:currentColor;stroke-width:2;width:46px}
 .devices h3{font-size:1.3125rem;font-weight:600}
 .devices span,#beta p{color:#354f53;font-size:1rem}
-#beta p{padding-top:18px;border-top:1px solid #b9cdc5}
+.beta-info{display:grid;grid-template-columns:1.35fr 1fr;gap:5%;padding-top:24px;border-top:1px solid #b9cdc5}
+.beta-info h3{font-size:1.25rem;font-weight:600}
+.beta-info p{margin-top:10px;max-width:62ch;text-wrap:pretty}
+.beta-info a{color:#075d50;font-weight:600}
+@media(max-width:760px){.beta-info{grid-template-columns:1fr;gap:24px}}
+@media(max-width:540px){#beta .devices{grid-template-columns:1fr;gap:12px}#beta .devices li{display:grid;grid-template-columns:1fr auto}#beta .devices svg{display:none}#beta .devices span{text-align:right}}
 #beta a:hover{color:#005541}
 .split{display:grid;grid-template-columns:44% 50%;justify-content:space-between;align-items:center;padding:80px 0}
 h2{font-size:clamp(2.25rem,4.3vw,3.5rem)}
