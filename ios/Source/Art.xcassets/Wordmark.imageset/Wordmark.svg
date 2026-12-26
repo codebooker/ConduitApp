@@ -1,0 +1,7 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="4230" height="1000" viewBox="0 0 423 100" role="img" aria-label="Conduit">
+<defs><linearGradient id="signal" x1="0" y1="6" x2="0" y2="94" gradientUnits="userSpaceOnUse"><stop stop-color="#67F5BD"/><stop offset="1" stop-color="#23C8F2"/></linearGradient></defs>
+<path fill="url(#signal)" d="M81.3 21.6 A45 45 0 1 0 81.3 78.4 L68.1 67.7 A28 28 0 1 1 68.1 32.3 Z"/>
+<path fill="none" stroke="#F3FCFF" stroke-width="10" stroke-linecap="round" d="M35 46V54 M51 34V66 M67 42V58 M83 47V53"/>
+<path fill="none" stroke="#F3FCFF" stroke-width="10" d="M167 32 A26 26 0 1 0 167 68 M214 56 A18 18 0 1 1 178 56 A18 18 0 1 1 214 56 Z M229 79V54 Q229 38 245 38 Q261 38 261 54 V79 M311 56 A18 18 0 1 1 275 56 A18 18 0 1 1 311 56 Z M311 18V56 M327 33V58 Q327 74 343 74 Q359 74 359 58 V33 M375 33V79 M397 22V60 Q397 74 411 74 H416 M386 39H415"/>
+<circle cx="375" cy="21" r="5.7" fill="#23CFBB"/>
+</svg>

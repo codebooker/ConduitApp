@@ -1,0 +1,12 @@
+<LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
+ android:orientation="vertical" android:background="@drawable/globe_background"
+ android:layout_width="match_parent" android:layout_height="match_parent" android:paddingTop="8dp">
+ <ImageView android:id="@+id/earth" android:layout_width="match_parent" android:layout_height="0dp"
+ android:layout_weight="1" android:contentDescription="Contact globe" android:scaleType="fitCenter"/>
+ <ImageView android:id="@+id/brand" android:layout_width="match_parent" android:layout_height="32dp"
+ android:paddingTop="4dp" android:paddingBottom="8dp" android:scaleType="fitCenter"
+ android:src="@drawable/conduit_logo" android:contentDescription="Open Conduit"/>
+ <TextView android:visibility="gone" android:id="@+id/pins" android:layout_width="match_parent" android:layout_height="wrap_content"
+ android:minHeight="40dp" android:gravity="center" android:textColor="#80EBCB" android:textSize="13sp"
+ android:textStyle="bold" android:text="Contact globe"/>
+</LinearLayout>

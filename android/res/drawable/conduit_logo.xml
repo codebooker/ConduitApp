@@ -1,0 +1,15 @@
+<!-- Conduit-logo-dark.svg, with the wordmark outlined to preserve spacing across Android fonts. -->
+<vector xmlns:android="http://schemas.android.com/apk/res/android" xmlns:aapt="http://schemas.android.com/aapt"
+    android:width="152.28dp" android:height="36dp" android:viewportWidth="423" android:viewportHeight="100">
+    <path android:pathData="M81.3 21.6 A45 45 0 1 0 81.3 78.4 L68.1 67.7 A28 28 0 1 1 68.1 32.3 Z">
+        <aapt:attr name="android:fillColor">
+            <gradient android:startX="0" android:startY="6" android:endX="0" android:endY="94"
+                android:startColor="#67F5BD" android:endColor="#23C8F2"/>
+        </aapt:attr>
+    </path>
+    <path android:strokeColor="#F3FCFF" android:strokeWidth="10" android:strokeLineCap="round"
+        android:pathData="M35 46V54 M51 34V66 M67 42V58 M83 47V53"/>
+    <path android:strokeColor="#F3FCFF" android:strokeWidth="10"
+        android:pathData="M167 32 A26 26 0 1 0 167 68 M214 56 A18 18 0 1 1 178 56 A18 18 0 1 1 214 56 Z M229 79V54 Q229 38 245 38 Q261 38 261 54 V79 M311 56 A18 18 0 1 1 275 56 A18 18 0 1 1 311 56 Z M311 18V56 M327 33V58 Q327 74 343 74 Q359 74 359 58 V33 M375 33V79 M397 22V60 Q397 74 411 74 H416 M386 39H415"/>
+    <path android:fillColor="#23CFBB" android:pathData="M369.3 21a5.7 5.7 0 1 0 11.4 0a5.7 5.7 0 1 0 -11.4 0Z"/>
+</vector>

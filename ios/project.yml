@@ -1,0 +1,123 @@
+name: Relay
+options:
+  deploymentTarget:
+    iOS: '17.0'
+settings:
+  CLANG_CXX_LANGUAGE_STANDARD: c++20
+  CURRENT_PROJECT_VERSION: 577
+  MARKETING_VERSION: '0.577'
+  OTHER_CFLAGS: '$(inherited) -fstack-protector-strong'
+  OTHER_CPLUSPLUSFLAGS: '$(inherited) -fstack-protector-strong'
+  SWIFT_VERSION: '5.0'
+  SWIFT_ENABLE_BARE_SLASH_REGEX: YES
+  USE_HEADERMAP: NO
+  TARGETED_DEVICE_FAMILY: '1,2'
+targets:
+  Relay:
+    type: application
+    dependencies:
+      - target: ConduitWidgets
+        embed: true
+    platform: iOS
+    sources:
+      - Source
+      - path: Voice
+        excludes: [imbe, gsm, codec2/COPYING]
+      - path: Voice/gsm/src
+        compilerFlags: "-I$(SRCROOT)/Voice/gsm/inc -DSASR -DNDEBUG -fwrapv -fvisibility=hidden"
+      - path: Voice/imbe
+        excludes: [README.md]
+        compilerFlags: "-fwrapv -fvisibility=hidden"
+    entitlements:
+      path: Generated/Info.entitlements
+      properties:
+        keychain-access-groups:
+          - $(AppIdentifierPrefix)$(PRODUCT_BUNDLE_IDENTIFIER)
+          - $(AppIdentifierPrefix)net.ocwlab.RelayVoice.globe
+    info:
+      path: Generated/Info.plist
+      properties:
+        GlobeGroup: $(AppIdentifierPrefix)net.ocwlab.RelayVoice.globe
+        CFBundleShortVersionString: $(MARKETING_VERSION)
+        CFBundleVersion: $(CURRENT_PROJECT_VERSION)
+        UIBackgroundModes: [audio, bluetooth-central]
+        NSSupportsLiveActivities: true
+        CFBundleURLTypes:
+          - CFBundleURLName: net.ocwlab.RelayVoice.radio
+            CFBundleURLSchemes: [conduitradio]
+    settings:
+      TARGETED_DEVICE_FAMILY: "1,2"
+      HEADER_SEARCH_PATHS: "$(SRCROOT)/Generated/Whisper/$(PLATFORM_NAME)/include"
+      LIBRARY_SEARCH_PATHS: "$(SRCROOT)/Generated/Whisper/$(PLATFORM_NAME)"
+      OTHER_LDFLAGS: "-lConduitWhisper -framework Accelerate -L$(SRCROOT)/Generated/Native/$(PLATFORM_NAME) -lconduit_mobile_voice"
+      PRODUCT_BUNDLE_IDENTIFIER: net.ocwlab.RelayVoice
+      SWIFT_OBJC_BRIDGING_HEADER: Source/Bridge.h
+      GENERATE_INFOPLIST_FILE: YES
+      INFOPLIST_KEY_NSBluetoothAlwaysUsageDescription: Conduit uses Bluetooth to find and connect your optional push-to-talk button.
+      INFOPLIST_KEY_NSCameraUsageDescription: Scan the setup QR on your other Conduit device.
+      INFOPLIST_KEY_NSFaceIDUsageDescription: Unlock to transfer your saved logins to your other device.
+      INFOPLIST_KEY_NSLocalNetworkUsageDescription: Connect to local radio nodes such as IAX Direct and transfer your Conduit setup between devices over Wi-Fi.
+      INFOPLIST_KEY_NSLocationWhenInUseUsageDescription: Use your location to calculate your Maidenhead grid for the caller compass and contact globe.
+      INFOPLIST_KEY_NSMicrophoneUsageDescription: Conduit uses the selected microphone for local voice checks and push-to-talk.
+      INFOPLIST_KEY_CFBundleDisplayName: Conduit
+      ASSETCATALOG_COMPILER_APPICON_NAME: AppIcon
+      INFOPLIST_KEY_UILaunchScreen_Generation: YES
+      INFOPLIST_KEY_UIApplicationSceneManifest_Generation: YES
+      INFOPLIST_KEY_UISupportedInterfaceOrientations_iPhone: UIInterfaceOrientationPortrait UIInterfaceOrientationLandscapeLeft UIInterfaceOrientationLandscapeRight
+      INFOPLIST_KEY_UISupportedInterfaceOrientations_iPad: UIInterfaceOrientationPortrait UIInterfaceOrientationPortraitUpsideDown UIInterfaceOrientationLandscapeLeft UIInterfaceOrientationLandscapeRight
+      GCC_OPTIMIZATION_LEVEL: 2
+
+  ConduitWidgets:
+    type: app-extension
+    platform: iOS
+    sources:
+      - Widgets
+      - path: Source/RadioActivity.swift
+      - path: Source/GlobeSnapshot.swift
+      - path: Source/GlobeMath.swift
+      - path: Source/GlobeRaster.swift
+      - path: Source/coast.dat
+      - path: Source/Art.xcassets
+    settings:
+      PRODUCT_BUNDLE_IDENTIFIER: net.ocwlab.RelayVoice.widgets
+      APPLICATION_EXTENSION_API_ONLY: YES
+      SWIFT_ACTIVE_COMPILATION_CONDITIONS: "$(inherited) WIDGET_EXTENSION"
+      SKIP_INSTALL: YES
+    entitlements:
+      path: Generated/Widgets.entitlements
+      properties:
+        keychain-access-groups:
+          - $(AppIdentifierPrefix)$(PRODUCT_BUNDLE_IDENTIFIER)
+          - $(AppIdentifierPrefix)net.ocwlab.RelayVoice.globe
+    info:
+      path: Generated/Widgets.plist
+      properties:
+        GlobeGroup: $(AppIdentifierPrefix)net.ocwlab.RelayVoice.globe
+        CFBundleShortVersionString: $(MARKETING_VERSION)
+        CFBundleVersion: $(CURRENT_PROJECT_VERSION)
+        CFBundleDisplayName: Conduit
+        NSExtension:
+          NSExtensionPointIdentifier: com.apple.widgetkit-extension
+
+  RadioLayoutTests:
+    type: bundle.ui-testing
+    platform: iOS
+    sources: [Tests/RadioLayoutTests.swift]
+    settings:
+      PRODUCT_BUNDLE_IDENTIFIER: net.ocwlab.RelayVoice.layoutTests
+      GENERATE_INFOPLIST_FILE: YES
+      TEST_TARGET_NAME: Relay
+    dependencies:
+      - target: Relay
+schemes:
+  Relay:
+    build:
+      targets:
+        Relay: all
+  AndroidLayout:
+    build:
+      targets:
+        Relay: all
+        RadioLayoutTests: [test]
+    test:
+      targets: [RadioLayoutTests]

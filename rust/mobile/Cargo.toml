@@ -1,0 +1,10 @@
+[package]
+name = "conduit_mobile_voice"
+version = "0.1.0"
+edition = "2024"
+publish = false
+[lib]
+crate-type = ["staticlib","rlib"]
+[dependencies]
+speech_private = { path = "../independent-speech/private-evaluation" }
+independent_speech = { path = "../independent-speech" }

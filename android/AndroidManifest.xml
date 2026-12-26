@@ -1,0 +1,46 @@
+<manifest xmlns:android="http://schemas.android.com/apk/res/android" package="local.relay.voice" android:versionCode="1177" android:versionName="0.1153.0">
+<uses-permission android:name="android.permission.USE_BIOMETRIC"/>
+<uses-feature android:name="android.hardware.camera" android:required="false"/>
+<uses-feature android:name="android.hardware.camera.autofocus" android:required="false"/>
+<uses-permission android:name="android.permission.CAMERA"/>
+<uses-sdk android:minSdkVersion="29" android:targetSdkVersion="35"/>
+<uses-permission android:name="android.permission.INTERNET"/>
+<uses-feature android:name="android.hardware.location" android:required="false"/>
+<uses-feature android:name="android.hardware.location.gps" android:required="false"/>
+<uses-feature android:name="android.hardware.location.network" android:required="false"/>
+<uses-permission android:name="android.permission.ACCESS_COARSE_LOCATION"/>
+<uses-permission android:name="android.permission.ACCESS_FINE_LOCATION"/>
+<uses-permission android:name="android.permission.ACCESS_NETWORK_STATE"/>
+<uses-permission android:name="android.permission.RECEIVE_BOOT_COMPLETED"/>
+<uses-permission android:name="android.permission.MODIFY_AUDIO_SETTINGS"/>
+<uses-permission android:name="android.permission.RECORD_AUDIO"/>
+<uses-permission android:name="android.permission.BLUETOOTH" android:maxSdkVersion="30"/>
+<uses-permission android:name="android.permission.BLUETOOTH_ADMIN" android:maxSdkVersion="30"/>
+<uses-permission android:name="android.permission.BLUETOOTH_CONNECT"/>
+<uses-feature android:name="android.hardware.bluetooth_le" android:required="false"/>
+<uses-permission android:name="android.permission.BLUETOOTH_SCAN" android:usesPermissionFlags="neverForLocation"/>
+<uses-permission android:name="android.permission.FOREGROUND_SERVICE"/>
+<uses-permission android:name="android.permission.FOREGROUND_SERVICE_MICROPHONE"/>
+<uses-permission android:name="android.permission.FOREGROUND_SERVICE_CONNECTED_DEVICE"/>
+<uses-permission android:name="android.permission.POST_NOTIFICATIONS"/>
+<uses-permission android:name="android.permission.WAKE_LOCK"/>
+<queries><intent><action android:name="android.intent.action.TTS_SERVICE"/></intent></queries>
+<application android:icon="@drawable/mark" android:allowBackup="false" android:label="Conduit" android:theme="@android:style/Theme.Material.NoActionBar">
+<service android:name=".WrlJob" android:exported="true" android:permission="android.permission.BIND_JOB_SERVICE"/>
+<service android:name=".QrzJob" android:exported="true" android:permission="android.permission.BIND_JOB_SERVICE"/>
+<service android:name=".Pocket" android:exported="false" android:foregroundServiceType="connectedDevice|microphone" android:stopWithTask="true"/>
+<receiver android:name=".ContactEarth" android:label="Contact globe" android:exported="false">
+<intent-filter><action android:name="android.appwidget.action.APPWIDGET_UPDATE"/><action android:name="android.intent.action.MY_PACKAGE_REPLACED"/></intent-filter>
+<meta-data android:name="android.appwidget.provider" android:resource="@xml/contact_globe"/>
+</receiver>
+<receiver android:name=".NotificationMute" android:exported="false"/>
+<receiver android:name=".Side" android:exported="true" android:permission="android.permission.INJECT_EVENTS">
+<intent-filter>
+<action android:name="com.mcx.intent.action.CRITICAL_COMMUNICATION_CONTROL_KEY"/>
+<action android:name="com.sonim.intent.action.PTT_KEY_DOWN"/>
+<action android:name="com.sonim.intent.action.PTT_KEY_UP"/>
+</intent-filter>
+</receiver>
+<activity android:launchMode="singleTask" android:configChanges="locale|layoutDirection|uiMode|keyboard|keyboardHidden|navigation|orientation|screenLayout|screenSize|smallestScreenSize|density|fontScale" android:name=".Main" android:screenOrientation="portrait" android:exported="true">
+<intent-filter><action android:name="android.intent.action.MAIN"/><category android:name="android.intent.category.LAUNCHER"/></intent-filter>
+</activity></application></manifest>

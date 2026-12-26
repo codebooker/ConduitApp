@@ -1,0 +1,6 @@
+City estimates use GeoNames data (https://www.geonames.org/) under Creative
+Commons Attribution 4.0 https://creativecommons.org/licenses/by/4.0/
+Source https://download.geonames.org/export/dump/ on 2026-12-18
+cities500.zip, admin1CodesASCII.txt and countryInfo.txt
+Conduit filters populated places, normalizes names, adds aliases and compresses
+a subset of fields into a hashed city index with approximate map positions.
