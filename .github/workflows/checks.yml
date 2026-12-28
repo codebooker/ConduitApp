@@ -61,18 +61,25 @@ jobs:
           bash build-native.sh
           bash build-whisper.sh iphonesimulator
           xcodegen generate
+      - name: Compile app, widget and UI test bundle
+        timeout-minutes: 12
+        run: |
+          xcodebuild -quiet -project Relay.xcodeproj -scheme AndroidLayout \
+            -destination 'generic/platform=iOS Simulator' -derivedDataPath ../build/apple \
+            CODE_SIGNING_ALLOWED=NO build-for-testing
       - name: Exercise radio controls on simulator
+        timeout-minutes: 18
         run: |
           device=$(xcrun simctl list devices available -j | python3 -c '
           import json, sys
           groups = json.load(sys.stdin)["devices"]
           phones = [d for group in groups.values() for d in group if d["name"].startswith("iPhone ") and "Duo" not in d["name"]]
           print(next((d for d in phones if d["name"] == "iPhone 17 Pro"), phones[0])["udid"])')
-          xcrun simctl bootstatus "$device" -b
           xcodebuild -project Relay.xcodeproj -scheme AndroidLayout \
             -destination "platform=iOS Simulator,id=$device" -derivedDataPath ../build/apple \
             -resultBundlePath ../build/UI.xcresult -parallel-testing-enabled NO \
-            CODE_SIGNING_ALLOWED=NO test
+            -test-timeouts-enabled YES -maximum-test-execution-time-allowance 180 \
+            CODE_SIGNING_ALLOWED=NO test-without-building
       - name: Report failed assertions
         if: failure()
         run: |
