@@ -118,8 +118,8 @@ struct RadioSnapshot: Equatable {
       let prefs = UserDefaults.standard
       if active, !radio.foreground, label == id, let directory = lookupDirectory,
         radio.station.dmr || radio.station.p25, !radio.station.parrot,
-        prefs.bool(forKey: "liveCallerLookup"),
-        prefs.bool(forKey: radio.station.p25 ? "p25Directory" : "dmrDirectory")
+        prefs.object(forKey: "liveCallerLookup") as? Bool ?? true,
+        prefs.object(forKey: radio.station.p25 ? "p25Directory" : "dmrDirectory") as? Bool ?? true
       {
         lookup = Task { await directory.update(id, enabled: true) }
       }

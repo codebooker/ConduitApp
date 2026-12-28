@@ -111,7 +111,7 @@ struct HelpTopic: Identifiable {
       "echotest"),
     .init(
       "Audio and controls", "Radio meter and gaps",
-      "The RX meter measures incoming peaks before leveling and speaker volume. Tap Underruns for a Receive snapshot. Compare Average RX with After leveling to see how playback changed. Both use the same audible samples before speaker volume and exclude quiet pauses and gap fills. Packet loss estimates gaps filled after reordering. Underruns estimate how often audio reached the playback queue over 5 ms late. On P25, ≈ includes estimated pauses when the same caller returns. Delays can resemble loss. A zero reading can still include poor audio upstream.",
+      "The RX meter measures incoming peaks before leveling and speaker volume. Tap Underruns for a Receive snapshot. DMR server ping shows the latest heartbeat round trip in milliseconds. It excludes audio buffering. Compare Average RX with After leveling to see how playback changed. Both use the same audible samples before speaker volume and exclude quiet pauses and gap fills. Packet loss estimates gaps filled after reordering. Underruns estimate how often audio reached the playback queue over 5 ms late. On P25, ≈ includes estimated pauses when the same caller returns. Delays can resemble loss. A zero reading can still include poor audio upstream.",
       "packet loss clipping dbfs"),
     .init(
       "Audio and controls", "Talk permit tone",
@@ -147,7 +147,7 @@ struct HelpTopic: Identifiable {
       "background dynamic island"),
     .init(
       "Callers and maps", "Caller names and RadioID",
-      "In Settings → Radio → RadioID lookup, enable lookup for each mode you use. DMR and P25 send seven-digit IDs to RadioID.net. NXDN uses a separate downloaded roster. Unresolved callers keep their ID.",
+      "Caller lookups start on. Change them in Settings → Radio → RadioID lookup. D-STAR, System Fusion and M17 send call signs for exact matches. DMR and P25 send seven-digit IDs to RadioID.net. NXDN uses a separate downloaded roster. Unresolved callers keep their ID.",
       "callsign number"),
     .init(
       "Callers and maps", "Preferred names",

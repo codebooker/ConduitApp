@@ -388,8 +388,10 @@ final class Desk extends JPanel {
         scroll.setPreferredSize(new Dimension(Math.min(610,history.getPreferredSize().width+36),Math.min(155,history.getPreferredSize().height+26)));
         long levels=signal.averages();
         boolean offer=ui.offersEchoProxy(s);
+        String ping=s==null||s.link==null?null:s.link.dmrPingText();
         var diagnostics=new Object[]{
             s==null?route:"This connection   ·   "+route+"   ·   "+loss(s),
+            ping==null?null:"DMR server ping    "+ping,
             ui.lastTiming,
             "Peak before gain    "+RadioSignal.display(signal.highest)+"   ·   Full-scale samples    "+signal.fullScale,
             "Active speech    "+RadioSignal.display(RadioSignal.original(levels)),

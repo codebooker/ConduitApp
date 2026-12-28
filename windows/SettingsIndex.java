@@ -74,7 +74,7 @@ final class SettingsIndex extends JPanel {
         row("NXDN radio ID","Receive only without an ID",()->networkSettings(NXDN,true));
         group("Radio");
         row("Caller information","RadioID, NXDN and first names",()->select("Caller information"));
-        row("Radio meter","RX level and receive diagnostics",()->select("Caller information"));
+        row("Radio meter","RX level, packet loss and DMR ping",()->select("Caller information"));
         row("Caller compass","Grids, globe, direction and distance",desk.face::configure);
         row("Grid lookup services","HamDB, QRZ and HamQTH",()->GridServices.configure(ui));
         row("Radio companion","Silent receive, no network PTT",()->select("Caller information"));
@@ -170,6 +170,8 @@ final class SettingsIndex extends JPanel {
     void row(String name,String detail,Runnable run){
         rows.add(settingButton(name,detail,run));
         String aliases=switch(name){
+            case "Caller information"->"caller names callsign call sign radio id lookup dmr p25 m17 d star system fusion ysf pi star";
+            case "Radio meter"->"rx stats packet loss gaps underruns ping latency dmr server rtt";
             case "Call sign"->"callsign identity operator";
             case "DMR networks"->"bm password hotspot security login";
             case "Sound"->"audio microphone usb mic gain speaker headset headphones bluetooth volume automatic leveling too quiet playback";
@@ -304,7 +306,7 @@ final class SettingsIndex extends JPanel {
         var topics=new JPanel();topics.setLayout(new BoxLayout(topics,BoxLayout.Y_AXIS));
         String[][] items={
             {"Connect and missing IDs","Station","Enter your licensed call sign and destination. BrandMeister uses your hotspot password and DMR ID. NXDN without an ID is listen-only. Save login uses Windows protection."},
-            {"Caller names and grids","Caller information","RadioID is optional. Click a caller to review their number, set a preferred name or enter a grid. Set My grid in Caller compass for bearing and distance. On the globe, open Layers to show the live caller independently of the radio panel. Enable online grid lookup there for missing locations. Conduit tries HamDB, QRZ and HamQTH in order. Use Test QRZ XML to check directory access. Click a caller to save an approximate grid locally. Globe → Stations can look up missing pins."},
+            {"Caller names and grids","Caller information","Caller lookups are on by default. Open Settings → Radio → Caller information to change them. Click Stats under the RX meter for DMR server ping and packet loss. Click a caller to review their number, set a preferred name or enter a grid. Set My grid in Caller compass for bearing and distance. On the globe, open Layers to show the live caller independently of the radio panel. Enable online grid lookup there for missing locations. Conduit tries HamDB, QRZ and HamQTH in order. Use Test QRZ XML to check directory access. Click a caller to save an approximate grid locally. Globe → Stations can look up missing pins."},
             {"TID-MIC and AINA buttons","Bluetooth PTT","Wake the button and match its number. For AINA Smart Button v2, release all buttons and test PTT1. Choose a microphone and speaker separately in Sound."},
             {"USB, Bluetooth and HID switch PTT","Bluetooth PTT","Choose Find devices, select your controller or HID switch and choose Connect & test. Compatible PoC handsets expose a standard HID button. Release all buttons, tap just PTT and check its number. Enable button allows background use. If an enabled TID-MIC or AINA drops, Conduit retries that device. Choose Retest on Home, tap and release PTT here, then enable it again. Disconnect stops retries. Audio is separate."},
             {"Transmit timer and keyboard","Push to talk","Disconnect to change Listen only. Hold Space on Home. The one-minute warning is a reminder. New profiles stop at 180 seconds. Ctrl + Alt + Space is optional."},

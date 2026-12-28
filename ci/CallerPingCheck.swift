@@ -1,0 +1,43 @@
+import Foundation
+
+@main struct CallerPingCheck {
+  @MainActor static func main() async {
+    var ping = RadioDeadline.ServerPing()
+    let base: UInt64 = 50_000_000_000
+    let ms: UInt64 = 1_000_000
+    let waiting = "Waiting for reply"
+    ping.replied(base)
+    precondition(ping.text(at: base) == waiting)
+    ping.sent(base, replacing: false)
+    ping.replied(base + 42 * ms)
+    ping.replied(base + 100 * ms)
+    precondition(ping.text(at: base + 100 * ms) == "42 ms")
+    ping.sent(base + 200 * ms, replacing: true)
+    ping.replied(base + 250 * ms)
+    precondition(ping.text(at: base + 260 * ms) == "42 ms")
+    precondition(ping.text(at: base + 12000 * ms) == waiting)
+    ping.sent(base, replacing: false)
+    ping.replied(base - 1)
+    precondition(ping.text(at: base + 12000 * ms) == waiting)
+    ping.sent(base, replacing: false)
+    ping.replied(base + 1)
+    precondition(ping.text(at: base + ms) == "<1 ms")
+
+    let response = Data(#"{"results":[{"id":1234567,"callsign":"N0ABC","fname":"Alex"}]}"#.utf8)
+    precondition(DirectoryEntry.parse(response, id: "N0XYZ") == nil)
+    precondition(DirectoryEntry.parse(response, id: "1234567")?.label == "Alex · N0ABC")
+    let ids = RadioDirectory(fetch: { url, key in
+      precondition(url.absoluteString == "https://radioid.net/api/users?callsign=N0ABC")
+      return DirectoryEntry.parse(response, id: key)
+    })
+    for value in ["1234567", "Unknown", "N0ABC&foo", "N0ABC?"] {
+      precondition(DirectoryDemand.current(enabled: true, visible: true, connected: true,
+                                            id: value, byCall: true) == .idle)
+    }
+    await ids.apply(.current(enabled: true, visible: true, connected: true, id: "N0ABC", byCall: true))
+    precondition(ids.label("N0ABC") == "Alex · N0ABC")
+    await ids.apply(.off)
+    precondition(ids.label("N0ABC") == "N0ABC")
+    print("PASS DMR server timing, exact caller matches and disabling lookups")
+  }
+}

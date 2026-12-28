@@ -27,13 +27,13 @@ final class RadioSettings extends JPanel {
         if(companion.isSelected()){app.station.listen.setSelected(true);app.station.listen.setEnabled(false);}
         rows.add(button("Transmit gain",app.transmitGain::open));rows.add(button("Sound",()->app.desk.settings.select("Sound")));
         rows.add(label("Caller information",18,MINT));rows.add(button("Preferred names",this::preferred));
-        rows.add(option("RadioID lookup · DMR and P25","liveDirectory",false));
-        rows.add(option("D-STAR first names","starNames",false));
-        rows.add(option("System Fusion first names","ysfNames",false));
-        rows.add(option("M17 first names","m17Names",false));
-        rows.add(option("NXDN · local Pi-Star list","nxdnNames",false));
+        rows.add(option("RadioID lookup · DMR and P25","liveDirectory",true));
+        rows.add(option("D-STAR first names","starNames",true));
+        rows.add(option("System Fusion first names","ysfNames",true));
+        rows.add(option("M17 first names","m17Names",true));
+        rows.add(option("NXDN · local Pi-Star list","nxdnNames",true));
         rows.add(button("Look up selected history row",()->app.journal.selected(this::heard)));
-        rows.add(new JLabel("Lookups send the heard ID or call to RadioID."));rows.add(button("Home grid and globe",()->{app.desk.showPage(2);app.tabs.setSelectedComponent(app.contacts.globe);}));
+        rows.add(new JLabel("RadioID receives IDs or call signs. NXDN uses a downloaded list."));rows.add(button("Home grid and globe",()->{app.desk.showPage(2);app.tabs.setSelectedComponent(app.contacts.globe);}));
         meter=option("Radio meter","radioMeter",true);rows.add(meter);
         compass=option("Caller compass","bearing",true);rows.add(compass);rows.add(button("Caller compass settings",()->app.desk.face.configure()));
         miles=app.contacts.globe.miles;var units=new JCheckBox("Show distance in miles",miles.isSelected());

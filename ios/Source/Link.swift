@@ -106,6 +106,7 @@ final class Link {
     if !next.directDMR {
       writable = false
       pingSent = nil
+      serverPing = RadioDeadline.ServerPing()
       // The switch timer owns both subscription steps. A poll sent here
       // cannot be acknowledged until the previous group is removed.
       timer?.invalidate()
@@ -858,6 +859,7 @@ final class Link {
     // DMR can temporarily clear its poll while switching groups. M17
     // and D-STAR rely on peer heartbeats and must not repeat login.
     guard !station.linearVoice else { return }
+    serverPing = RadioDeadline.ServerPing()
     radioPathCheck.requireConfirmation(
       polling: station.dmr || station.p25 || station.fusion || station.nxdn,
       now: clock_gettime_nsec_np(CLOCK_MONOTONIC_RAW))
@@ -1357,14 +1359,24 @@ final class Link {
   // NWProtocolIP timestamps use CLOCK_MONOTONIC_RAW. A queued reply can
   // reach the main thread after a newer poll. Keep the pending poll intact.
   private var probeStarted: UInt64 = 0
+  private var serverPing = RadioDeadline.ServerPing()
+  var dmrPingText: String? {
+    guard station.dmr, stage == 3, !closed else { return nil }
+    return serverPing.text(at: clock_gettime_nsec_np(CLOCK_MONOTONIC_RAW))
+  }
+  private func acceptDMRReply(_ receivedAt: UInt64) {
+    serverPing.replied(receivedAt == 0 ? clock_gettime_nsec_np(CLOCK_MONOTONIC_RAW) : receivedAt)
+    acceptPollReply()
+  }
   private func acceptPollReply() {
     radioPathCheck.confirmed(outstanding: pingOutstanding)
     pingSent = nil
   }
   private func markProbe() {
     radioPathCheck.sentProbe()
-    pingSent = .now
     probeStarted = clock_gettime_nsec_np(CLOCK_MONOTONIC_RAW)
+    if station.dmr { serverPing.sent(probeStarted, replacing: pingSent != nil) }
+    pingSent = .now
   }
   private var pingOutstanding: Bool {
     guard let pingSent else { return false }
@@ -1831,6 +1843,7 @@ final class Link {
     fusionStream = FusionStream()
     homebrew = HomebrewReceiver()
     pingSent = nil
+    serverPing = RadioDeadline.ServerPing()
     watchPath()
     if offline {
       waitingForNetwork?()
@@ -2097,7 +2110,7 @@ final class Link {
       } else if (stage == 2 || stage == 3) && pingOutstanding
         && b == "MSTPONG".bytes + station.address && timelyControl()
       {
-        acceptPollReply()
+        acceptDMRReply(receivedAt)
         if stage == 2 {
           stage = 3
           writable = true
@@ -2154,7 +2167,7 @@ final class Link {
         // Login success and heartbeat replies use the same type. A late
         // or duplicate ACK cannot restore readiness without a pending poll.
         guard pingOutstanding && timelyControl() else { return }
-        acceptPollReply()
+        acceptDMRReply(receivedAt)
       case (3, _):
         guard seq == 0, mayProcessMedia() else { return }
         expireRewindTurn(at: ProcessInfo.processInfo.systemUptime)

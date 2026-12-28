@@ -30,7 +30,7 @@ final class CallerDirectory {
         };
     }
     static boolean numeric(String type){return type.equals("liveDirectory")||type.equals("nxdnNames");}
-    boolean enabled(Key k){return !k.type.isEmpty()&&prefs.getBoolean(k.type,false);}
+    boolean enabled(Key k){return !k.type.isEmpty()&&prefs.getBoolean(k.type,true);}
     Preferences cache(Key k){return prefs.node("callerCache").node(k.type);}
     Match get(Key k){
         if(!enabled(k)||k.raw.length()>32||k.raw.isBlank())return null;

@@ -72,7 +72,7 @@ final class SettingsIndex extends JPanel {
         row("NXDN radio ID","Receive only without an ID",()->station(NXDN));
         group("Radio");
         row("Caller information","RadioID, NXDN and first names",()->select("Caller information"));
-        row("Radio meter","RX level and receive diagnostics",()->select("Caller information"));
+        row("Radio meter","RX level, packet loss and DMR ping",()->select("Caller information"));
         row("Caller compass","Grids, globe, direction and distance",desk.face::configure);
         row("Grid lookup services","HamDB, QRZ and HamQTH",()->GridServices.configure(ui));
         row("Radio companion","Silent receive, no network PTT",()->select("Caller information"));
@@ -263,7 +263,7 @@ final class SettingsIndex extends JPanel {
         var topics=new JPanel();topics.setLayout(new BoxLayout(topics,BoxLayout.Y_AXIS));
         String[][] items={
             {"Connect and missing IDs","Station","Enter your licensed call sign and destination. BrandMeister uses your hotspot password and DMR ID. NXDN without an ID is listen-only. Save login uses Mac Keychain protection."},
-            {"Caller names and grids","Caller information","RadioID is optional. Click a caller to review their number, set a preferred name or enter a grid. Set My grid in Caller compass for bearing and distance. On the globe, open Layers to show the live caller independently of the radio panel. Enable online grid lookup there for missing locations. Conduit tries HamDB, QRZ and HamQTH in order. Use Test QRZ XML to check directory access. Click a caller to save an approximate grid locally. Globe → Stations can look up missing pins."},
+            {"Caller names and grids","Caller information","Caller lookups are on by default. Open Settings → Radio → Caller information to change them. Click Stats under the RX meter for DMR server ping and packet loss. Click a caller to review their number, set a preferred name or enter a grid. Set My grid in Caller compass for bearing and distance. On the globe, open Layers to show the live caller independently of the radio panel. Enable online grid lookup there for missing locations. Conduit tries HamDB, QRZ and HamQTH in order. Use Test QRZ XML to check directory access. Click a caller to save an approximate grid locally. Globe → Stations can look up missing pins."},
             {"TID-MIC buttons and sound","Bluetooth PTT","Pair and test the PTT button here. In Sound choose the microphone and speaker separately. A working button does not select an audio route."},
             {"Transmit timer and keyboard","Push to talk","Disconnect to change Listen only. On Home, focus the talk button or click the hint above it, then hold Space. Space on another control operates that control. The one-minute warning is a reminder. New profiles stop at 180 seconds. Control + Option + Space is optional."},
             {"Offline tests and private echo","Audio tests","Hold Space on Record and speak normally for five seconds. Preview EQ, then apply the suggested gain for peaks near −15 dBFS. Changing codecs restarts the same sample. Choose private BrandMeister Parrot for echo. Public TG 9990 is a different destination."},

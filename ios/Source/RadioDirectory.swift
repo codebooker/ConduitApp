@@ -21,8 +21,13 @@ struct DirectoryEntry: Equatable {
   var city: Maidenhead?
   var label: String { name.isEmpty ? call : "\(name) · \(call)" }
 
+  static func validCall(_ raw: String) -> Bool {
+    raw.wholeMatch(of: /[A-Z0-9]{3,15}/) != nil && raw.contains(where: \.isLetter) && raw.contains(where: \.isNumber)
+  }
+
   static func parse(_ data: Data, id: String) -> Self? {
-    guard data.count <= 65536, id.wholeMatch(of: /[1-9][0-9]{6}/) != nil,
+    let byCall = validCall(id)
+    guard data.count <= 65536, byCall || id.wholeMatch(of: /[1-9][0-9]{6}/) != nil,
       let root = try? JSONSerialization.jsonObject(with: data) as? [String: Any],
       let rows = root["results"] as? [[String: Any]],
       (root["pages"] as? Int ?? 1) == 1,
@@ -34,11 +39,12 @@ struct DirectoryEntry: Equatable {
       let ids = ["id", "radio_id"].compactMap { key in
         (row[key] as? String) ?? (row[key] as? NSNumber)?.stringValue
       }.filter { !$0.isEmpty }
-      guard ids.first == id, let raw = row["callsign"] as? String else { continue }
+      guard byCall || ids.first == id, let raw = row["callsign"] as? String else { continue }
       let call = raw.trimmingCharacters(in: .whitespaces).uppercased()
       guard call.wholeMatch(of: /[A-Z0-9\/]{3,16}/) != nil, call.contains(where: \.isLetter),
         call.contains(where: \.isNumber)
       else { continue }
+      if byCall && call != id { continue }
       calls.insert(call)
       let name = (row["fname"] as? String ?? "").trimmingCharacters(in: .whitespaces)
       if name.wholeMatch(of: /[\p{L}\p{M} '.’-]{1,32}/) != nil,
@@ -111,10 +117,11 @@ struct DirectoryFile {
 enum DirectoryDemand: Equatable {
   case off, idle, roster
   case caller(String)
-  static func current(enabled: Bool, visible: Bool, connected: Bool, id: String? = nil) -> Self {
+  static func current(enabled: Bool, visible: Bool, connected: Bool, id: String? = nil, byCall: Bool = false) -> Self {
     guard enabled else { return .off }
     guard visible, connected else { return .idle }
     guard let id else { return .roster }
+    if byCall { return DirectoryEntry.validCall(id) ? .caller(id) : .idle }
     return id.wholeMatch(of: /[1-9][0-9]{6}/) != nil ? .caller(id) : .idle
   }
 }
@@ -142,7 +149,7 @@ enum DirectoryDemand: Equatable {
     case .idle: return
     case .caller(let id):
       pendingID = id
-      await update(id, enabled: true)
+      await update(id, enabled: true, byCall: DirectoryEntry.validCall(id))
       if generation == token { pendingID = nil }
     case .roster:
       if let nextRoster, ContinuousClock.now < nextRoster { return }
@@ -235,7 +242,7 @@ enum DirectoryDemand: Equatable {
   func call(_ id: String) -> String { entries[id]?.call ?? id }
   func label(_ id: String) -> String { entries[id]?.label ?? id }
 
-  func update(_ id: String, enabled: Bool) async {
+  func update(_ id: String, enabled: Bool, byCall: Bool = false) async {
     guard enabled else {
       rosterTag = nil
       entries.removeAll()
@@ -243,8 +250,9 @@ enum DirectoryDemand: Equatable {
       retryService = nil
       return
     }
-    guard id.wholeMatch(of: /[1-9][0-9]{6}/) != nil,
-      let url = URL(string: "https://radioid.net/api/users?id=\(id)")
+    let field = byCall ? "callsign" : "id"
+    guard (byCall ? DirectoryEntry.validCall(id) : id.wholeMatch(of: /[1-9][0-9]{6}/) != nil),
+      let url = URL(string: "https://radioid.net/api/users?\(field)=\(id)")
     else { return }
     if let retryService, retryService > .now { return }
     if let last = attempts[id],

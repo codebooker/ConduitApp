@@ -20,7 +20,7 @@ struct SettingsFilter {
     "DMR & P25 radio ID": "dmr id p25 id radioid",
     "NXDN radio ID": "nxdn id",
     "RadioID lookup": "directory callsign caller names dmr nxdn p25 pi star d star ysf fusion m17 first names",
-    "Radio meter": "audio level rx stats packet loss gaps underruns dbfs",
+    "Radio meter": "audio level rx stats packet loss gaps underruns dbfs ping latency dmr server rtt",
     "Caller compass": "caller globe gps location map grid locator bearing distance direction every transmission",
     "Sound": "audio equalizer eq calibration microphone usb mic gain speaker headset headphones bluetooth volume automatic leveling level incoming voices too quiet playback lighter m17 reduce mic noise transmit gain boost talk permit tone beep chirp",
     "Push to talk": "ptt receive only listen only rx lock transmit limit timer device buttons keyboard on screen bluetooth ble tid mic tidmic aina",

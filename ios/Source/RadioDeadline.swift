@@ -1,6 +1,29 @@
 import Foundation
 
 enum RadioDeadline {
+  // DMR replies have no sequence number. Ignore replies to overlapping probes
+  // for display, while leaving the existing network readiness checks intact.
+  struct ServerPing {
+    private var pending: UInt64?
+    private var last: (received: UInt64, ms: UInt64)?
+    private let maxAge = UInt64(RadioDeadline.freshness * 1_000_000_000)
+
+    mutating func sent(_ timestamp: UInt64, replacing: Bool) {
+      pending = replacing ? nil : timestamp
+    }
+    mutating func replied(_ timestamp: UInt64) {
+      defer { pending = nil }
+      guard let sent = pending, timestamp >= sent, timestamp - sent <= maxAge else { return }
+      last = (timestamp, (timestamp - sent) / 1_000_000)
+    }
+    func text(at now: UInt64) -> String {
+      guard let last, now >= last.received, now - last.received <= maxAge else {
+        return "Waiting for reply"
+      }
+      return last.ms == 0 ? "<1 ms" : "\(last.ms) ms"
+    }
+  }
+
   // A press owns no airtime until its first packet. Once on air, only
   // modes with explicit collision handling yield to a carrier event.
   enum Incoming { case carrier, speech, gap }

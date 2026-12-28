@@ -19,6 +19,8 @@ public class CallerTest {
                 if(key.equals(n))return new Match("N0ABC","Taylor");
                 return null;
             };
+            assert directory.enabled(a)&&directory.enabled(n);
+            prefs.putBoolean(a.type(),false);
             directory.request(a);assert directory.pending.isEmpty();
             prefs.putBoolean(a.type(),true);prefs.putBoolean(n.type(),true);
             SwingUtilities.invokeAndWait(()->{directory.request(a);directory.request(b);directory.request(n);});

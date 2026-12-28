@@ -188,9 +188,9 @@ struct StationExport {
     try out.text(prefs.string(forKey: "homeGrid") ?? "")
     try out.int(0)
     var flags = 4 | (!toWindows && qrz?.automatic == true ? 1 : 0)
-    for (shift,key) in [1:"globe."+call+".lookup",3:"dmrDirectory",7:"bearingLookup",
+    for (shift,key) in [1:"globe."+call+".lookup",3:"dmrDirectory",4:"starNames",5:"ysfNames",6:"m17Names",7:"bearingLookup",
                         9:"listenOnly",10:"radioActivity",14:"recordReceived",15:"autoWords"] {
-      flags |= bit(key, shift == 9) << shift
+      flags |= bit(key, shift == 9 || (3...6).contains(shift)) << shift
     }
     if prefs.string(forKey: "outputRoute") == AudioRoute.headset.rawValue { flags |= 1 << 22 }
     for headset in [false,true] {

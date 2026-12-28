@@ -150,6 +150,9 @@ final class RadioMeter extends ScheduledView {
         ScrollView scroll=new ScrollView(m);scroll.setScrollBarStyle(View.SCROLLBARS_INSIDE_INSET);
         LinearLayout body=m.box(false);scroll.addView(body);
         panel.addView(scroll,new LinearLayout.LayoutParams(-1,-2,1));
+        Master active=m.master;
+        String ping=m.online&&active!=null?active.dmrPingText():null;
+        if(ping!=null)row(body,"DMR server ping",ping);
         EchoLink link=m.online&&m.master!=null&&m.master.connected?m.master.el:null;
         if(link!=null){
             row(body,"EchoLink route",link.proxy?"Proxy":"Direct");

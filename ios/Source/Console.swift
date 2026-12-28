@@ -750,6 +750,7 @@ final class Console: ObservableObject {
   private var engine = AVAudioEngine(), player = AVAudioPlayerNode()
   private let format = AVAudioFormat(standardFormatWithSampleRate: 8000, channels: 1)!
   private var path = "", codec = Codec(false)
+  var dmrPingText: String? { connected ? link?.dmrPingText : nil }
   private var link: Link? {
     didSet { if link !== oldValue { lockedButtonSession = false } }
   }

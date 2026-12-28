@@ -631,6 +631,22 @@ final class Master extends Thread {
         if(current==null||initialPath!=null&&!initialPath.equals(current))throw new SetupPathLost();
         initialPath=current;
     }
+    // One immutable sample from this link, independent of the current caller.
+    private static final class PingSample {
+        final long sent,received;
+        PingSample(long sent,long received){this.sent=sent;this.received=received;}
+    }
+    private volatile PingSample dmrPing;
+    String dmrPingText(){
+        if(!connected||cancelled||star!=null||p25!=null||nxdn!=null||ysf!=null||
+            m17!=null||iax!=null||el!=null)return null;
+        PingSample sample=dmrPing;
+        if(sample==null||sample.sent<=confirmAfter)return "Waiting for reply";
+        long age=listener.elapsedTimeMs()-sample.received;
+        if(age<0||age>CONFIRMATION_MS)return "Waiting for reply";
+        long ms=sample.received-sample.sent;
+        return ms==0?"<1 ms":ms+" ms";
+    }
     class DmrDial {
         void checkPath()throws IOException{checkSetupPath();}
         // An expired reply cannot advance login. Keep draining for a
@@ -676,7 +692,7 @@ final class Master extends Thread {
         }
         // Only the receiver thread owns these timers. Neither protocol
         // reliably echoes a request ID. Count at most one reply per probe.
-        private boolean awaitingPong;
+        private boolean awaitingPong,unambiguousProbe;
         private static final int QUEUE_LIMIT=8;
         private int examined,voiceSlots;
         // A heartbeat or explicit close can sit behind a second of DMR
@@ -697,6 +713,8 @@ final class Master extends Thread {
         // Drain already waiting datagrams before opening a new probe window.
         private long probeElapsed=Long.MIN_VALUE;
         void beginProbe(){
+            // Neither DMR protocol echoes a nonce. A retry can get the old reply.
+            unambiguousProbe=!awaitingPong;
             probeElapsed=listener.elapsedTimeMs();
             // At the drain limit we never observed an empty socket. The next
             // datagram may be an old reply, indistinguishable from a new one.
@@ -744,11 +762,14 @@ final class Master extends Thread {
                 return false;
             }
         }
-        void subscribed(){awaitingPong=false;probeElapsed=Long.MIN_VALUE;}
+        void subscribed(){dmrPing=null;awaitingPong=false;probeElapsed=Long.MIN_VALUE;}
         boolean takePong(){
             if(!awaitingPong)return false;
             awaitingPong=false;
-            return !staleProbe();
+            if(staleProbe())return false;
+            if(unambiguousProbe&&probeElapsed>confirmAfter&&receipt>=probeElapsed&&
+                receipt-probeElapsed<=CONFIRMATION_MS)dmrPing=new PingSample(probeElapsed,receipt);
+            return true;
         }
         // A reply to a probe from the old route can maintain the session
         // but must not unlock a new transmission on either DMR protocol.

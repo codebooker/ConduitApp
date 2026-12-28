@@ -210,9 +210,9 @@ final class Journal {
         return DmrIdentity.display(s,channel,names,prefs.getString("dmr."+s,""));
     }
     boolean directory(){return prefs.getBoolean("liveDirectory",true);}
-    boolean starNames(){return directory()&&prefs.getBoolean("starNames",false);}
-    boolean m17Names(){return directory()&&prefs.getBoolean("m17Names",false);}
-    boolean namesFor(String destination){return Destination.ysf(destination)?directory()&&prefs.getBoolean("ysfNames",false):CallerName.allowed(destination,starNames(),m17Names());}
+    boolean starNames(){return directory()&&prefs.getBoolean("starNames",true);}
+    boolean m17Names(){return directory()&&prefs.getBoolean("m17Names",true);}
+    boolean namesFor(String destination){return Destination.ysf(destination)?directory()&&prefs.getBoolean("ysfNames",true):CallerName.allowed(destination,starNames(),m17Names());}
     final Map<String,CallerName> identities=new LinkedHashMap<String,CallerName>(128,.75f,true){
         protected boolean removeEldestEntry(Map.Entry<String,CallerName> e){return size()>256;}
     };

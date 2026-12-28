@@ -403,7 +403,7 @@ final class SettingsPage extends TabPage {
             if(j.directory())item("M17 first names","Send heard M17 call signs to RadioID for an exact match",j.m17Names(),()->{
                 toggle("m17Names",!j.m17Names());j.refreshName();m.drawHistory();m.update();
             });
-            item("Radio meter","Audio level, estimated loss and playback statistics",j.prefs.getBoolean("radioMeter",true),()->{
+            item("Radio meter","Audio level, packet loss, underruns and DMR ping",j.prefs.getBoolean("radioMeter",true),()->{
                 toggle("radioMeter",!j.prefs.getBoolean("radioMeter",true));m.update();
             });
             row("Caller compass",j.prefs.getBoolean("bearing",false)?(j.prefs.getBoolean("callerGlobe",false)?"Globe":"Compass")+(j.prefs.getBoolean("callerEvery",false)?" · Every transmission":" · First call"):"Off  ·  Set up station grids",()->open(COMPASS));

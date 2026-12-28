@@ -102,7 +102,7 @@ struct Desk: View {
   @StateObject var radio = Console()
   @StateObject private var radioIDs = RadioDirectory()
   @StateObject private var activity = LiveSession()
-  @AppStorage("liveCallerLookup") private var liveCallerLookup = false
+  @AppStorage("liveCallerLookup") private var liveCallerLookup = true
   @AppStorage("radioActivity") private var showActivity = false
   @StateObject private var compass = CallerCompass()
   @AppStorage("callerGlobe") private var callerGlobe = false
@@ -125,11 +125,22 @@ struct Desk: View {
         ?? CityMap.saved(radio.station.call, call)) : nil)
   }
   @StateObject private var nxNames = RadioDirectory()
-  @AppStorage("nxdnDirectory") private var nxdnDirectory = false
+  @AppStorage("nxdnDirectory") private var nxdnDirectory = true
   private var directory: RadioDirectory { radio.station.nxdn ? nxNames : radioIDs }
-  @AppStorage("dmrDirectory") private var dmrDirectory = false
-  @AppStorage("p25Directory") private var p25Directory = false
-  private var lookupEnabled: Bool { radio.station.p25 ? p25Directory : dmrDirectory }
+  @AppStorage("dmrDirectory") private var dmrDirectory = true
+  @AppStorage("p25Directory") private var p25Directory = true
+  @AppStorage("starNames") private var starNames = true
+  @AppStorage("ysfNames") private var ysfNames = true
+  @AppStorage("m17Names") private var m17Names = true
+  private var lookupEnabled: Bool {
+    let station = radio.station
+    if station.nxdn { return nxdnDirectory }
+    if station.p25 { return p25Directory }
+    if station.dmr { return dmrDirectory }
+    if station.fusion { return ysfNames }
+    if station.m17 { return m17Names }
+    return !station.linearVoice && starNames
+  }
   @StateObject var book = Library()
   @AppStorage("licensed") var licensed = false
   @AppStorage("welcomed") var welcomed = false
@@ -224,9 +235,9 @@ struct Desk: View {
       connected: radio.connected && radio.station.nxdn)
     let caller = DirectoryDemand.current(
       enabled: lookupEnabled, visible: visible,
-      connected: radio.connected && (radio.station.dmr || radio.station.p25)
-        && !radio.station.parrot,
-      id: radio.caller)
+      connected: radio.connected && !radio.station.linearVoice && !radio.station.nxdn
+        && !radio.station.parrot && !radio.station.m17Echo,
+      id: radio.caller, byCall: !radio.station.dmr && !radio.station.p25)
     ZStack {
       base.ignoresSafeArea()
       #if targetEnvironment(simulator)
@@ -916,7 +927,7 @@ struct Desk: View {
           .joined(separator: "\n\n"))
       }
       .sheet(isPresented: $showDetails) {
-        ReceiveSnapshot(sample: detailSample)
+        ReceiveSnapshot(sample: detailSample, ping: radio.dmrPingText)
       }
   }
   private func heardRow(_ id: String) -> some View {
@@ -1364,8 +1375,11 @@ struct Desk: View {
         RadioToggle(title: "DMR", detail: "Look up DMR callers", enabled: $dmrDirectory)
         RadioToggle(title: "P25", detail: "Look up P25 callers", enabled: $p25Directory)
         RadioToggle(title: "NXDN", detail: "Match callers locally using the Pi-Star list.", enabled: $nxdnDirectory)
+        RadioToggle(title: "D-STAR first names", detail: "Match call signs on RadioID", enabled: $starNames)
+        RadioToggle(title: "System Fusion first names", detail: "Match call signs on RadioID", enabled: $ysfNames)
+        RadioToggle(title: "M17 first names", detail: "Match call signs on RadioID", enabled: $m17Names)
       }
-      Text("While Home is visible, DMR and P25 send displayed seven-digit IDs to RadioID.net. Results stay in memory until lookup is off or you close Conduit. NXDN downloads the directory while connected with Home visible.").foregroundStyle(radioMuted)
+      Text("DMR and P25 send caller IDs to RadioID.net. D-STAR, System Fusion and M17 send call signs while Home is visible. See Radio notifications for locked-screen lookups. Results stay in memory until lookup is off or you close Conduit. NXDN downloads the directory while connected with Home visible.").foregroundStyle(radioMuted)
     }
   }
   private func stationRow(_ label: String, _ value: String) -> some View {
@@ -1436,10 +1450,10 @@ struct Desk: View {
   private var radioGroup: some View {
     RadioGroup("Radio") {
       if settingsFilter.matches("RadioID lookup") {
-        NavigationLink { lookupOptions.navigationTitle("RadioID lookup") } label: { RadioRow("RadioID lookup", "Look up DMR and P25 IDs online. Match NXDN IDs locally using the Pi-Star list.", state: dmrDirectory || p25Directory || nxdnDirectory) }
+        NavigationLink { lookupOptions.navigationTitle("RadioID lookup") } label: { RadioRow("RadioID lookup", "Look up DMR and P25 IDs online. Match NXDN IDs locally using the Pi-Star list.", state: dmrDirectory || p25Directory || nxdnDirectory || starNames || ysfNames || m17Names) }
       }
       if settingsFilter.matches("Radio meter") {
-        RadioToggle(title: "Radio meter", detail: "Audio level, estimated loss and playback statistics", enabled: $showReceiveStats)
+        RadioToggle(title: "Radio meter", detail: "Audio level, packet loss, underruns and DMR ping", enabled: $showReceiveStats)
       }
       if settingsFilter.matches("Caller compass") {
         NavigationLink { CompassSettings(book: book) } label: {
@@ -2060,6 +2074,7 @@ private struct ReceiveReadout: View {
 
 private struct ReceiveSnapshot: View {
   let sample: ReceiveSummary
+  let ping: String?
   @Environment(\.dismiss) private var dismiss
   private func row(_ title: String, _ value: String) -> some View {
     LabeledContent(title, value: value).monospacedDigit().listRowBackground(card)
@@ -2067,6 +2082,7 @@ private struct ReceiveSnapshot: View {
   var body: some View {
     NavigationStack {
       List {
+        if let ping { row("DMR server ping", ping) }
         if sample.blocks == 0 {
           Text("The meter starts with your first call.").listRowBackground(card)
         } else {

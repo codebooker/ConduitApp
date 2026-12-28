@@ -23,7 +23,8 @@ final class TransferPreferences {
     static TransferPreferences capture(Context c,String call,boolean phone){
         TransferPreferences p=new TransferPreferences();
         SharedPreferences j=c.getSharedPreferences("journal",0);
-        for(String k:FLAGS)p.flags.put(k,j.getBoolean(k,k.equals("liveDirectory")||k.equals(NotificationText.SHOW)));
+        for(String k:FLAGS)p.flags.put(k,j.getBoolean(k,k.equals("liveDirectory")||k.equals("starNames")||
+            k.equals("ysfNames")||k.equals("m17Names")||k.equals(NotificationText.SHOW)));
         p.band=j.getString("defaultBand",Bands.DEFAULT);
         p.grid=j.getString("homeGrid","");
         p.ptt=Controls.displayMode(c.getSharedPreferences("display",0));
