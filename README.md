@@ -1,6 +1,6 @@
 # Conduit Radio
 
-Conduit connects amateur radio operators to digital voice networks over Wi-Fi or cellular data. This repository contains the mobile apps and the Rust voice codec they share.
+Conduit connects amateur radio operators to digital voice networks over Wi-Fi or cellular data. This repository contains the mobile and desktop apps and the Rust voice codec they share.
 
 **Looking for the beta?** Join the [Conduit Discord](https://discord.gg/qA8uEFPEtJ), open **#beta-access** and select **Request beta access**. The Beta Tester role unlocks the platform channels.
 
@@ -15,12 +15,14 @@ See [platform availability](https://conduitradio.app/#beta) and [beta terms](BET
 | --- | --- |
 | [android](android/) | Android 0.1153.0 (1177), Java and native audio code for ARM64 |
 | [ios](ios/) | iPhone and iPad 0.577 (577), Swift app and widget extension |
+| [windows](windows/) | Windows 1.0.54, x64 development source |
+| [macos](macos/) | macOS 0.99.0, Apple silicon development source |
 | [rust](rust/) | Voice processing for DMR, D-STAR, System Fusion and NXDN |
 | [shared/whisper](shared/whisper/) | whisper.cpp 1.9.6 source subset for on-device transcription |
 
 ## Build locally
 
-The commands below assume macOS on Apple silicon, a recent Rust toolchain supporting edition 2024, and CMake. Clone the entire repository. Both apps use relative paths to the shared code. Some project names and output files still use the original internal name Relay.
+The mobile commands below assume macOS on Apple silicon, a recent Rust toolchain supporting edition 2024, and CMake. Clone the entire repository. All apps use relative paths to the shared code. Some project names and output files still use the original internal name Relay.
 
 ### Android
 
@@ -49,6 +51,10 @@ xcodebuild -project Relay.xcodeproj -scheme Relay -configuration Release \
 ```
 
 For an Apple silicon simulator, also run `bash build-whisper.sh iphonesimulator` and select the simulator in Xcode. For a personal device, configure your own development team, distinct bundle IDs and shared keychain group for the app and widget in `project.yml`, then regenerate the project.
+
+### Desktop
+
+See the [Windows build instructions](windows/README.md#rebuild-from-source) and [macOS build instructions](macos/README.md#build-locally). Both use the same [Rust voice library](rust/mobile/) and [shared dependencies](DEPENDENCIES.md) as the mobile apps. Desktop version numbers track development snapshots.
 
 ## Licensing
 

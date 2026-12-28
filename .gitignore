@@ -47,3 +47,12 @@ local.properties
 .DS_Store
 *.log
 *.orig
+
+# Desktop build outputs
+/windows/deps/
+/windows/dist/
+*.class
+*.dll
+*.dylib
+*.exe
+*.msi

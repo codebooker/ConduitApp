@@ -4,7 +4,7 @@ Version 1.0, effective December 25, 2026.
 
 ## What this license covers
 
-Jack (W3PTT) offers the independent Conduit code he owns in the accompanying Android or iPhone/iPad release, in executable form and in any source files expressly identified as covered, under the [PolyForm Noncommercial License 1.0.0](PolyForm-Noncommercial-1.0.0.txt). The complete license controls. The source is available for the purposes permitted by that license.
+Jack (W3PTT) offers the independent Conduit code he owns in the accompanying Android, iPhone/iPad, macOS and Windows snapshots, in executable form and in any source files expressly identified as covered, under the [PolyForm Noncommercial License 1.0.0](PolyForm-Noncommercial-1.0.0.txt). The complete license controls. The source is available for the purposes permitted by that license.
 
 Required Notice: Copyright 2026 Jack (W3PTT), Conduit Radio App, https://conduitradio.app/
 
