@@ -120,7 +120,12 @@ if($LASTEXITCODE){throw "Bluetooth report check failed"}
 Copy-Item build/relay.dll,build/ConduitSpeechAVX2.dll,build/ConduitController.exe,README.md,GEONAMES.txt,deps/tiny.en.bin "$dest/Conduit"
 New-Item -ItemType Directory -Force "$dest/Conduit/licenses" | Out-Null
 Copy-Item ../android/libs/NOTICE.txt "$dest/Conduit/licenses/zxing-NOTICE.txt"
-Copy-Item ../android/libs/Apache-2.0.txt,../android/COPYING,../android/Voice/gsm/COPYRIGHT,../android/assets/Codec2-notices.txt,../android/assets/Additional-notices.txt,../android/assets/RustNotices.html,../shared/whisper/LICENSE,../DEPENDENCIES.md,../LICENSE-SCOPE.md,../PolyForm-Noncommercial-1.0.0.txt "$dest/Conduit/licenses"
+Copy-Item ../android/libs/Apache-2.0.txt,../android/COPYING,../android/Voice/gsm/COPYRIGHT,../android/assets/Codec2-notices.txt,../android/assets/Additional-notices.txt,../android/assets/RustNotices.html,../shared/whisper/LICENSE "$dest/Conduit/licenses"
+. "$PSScriptRoot/PackageNotices.ps1"
+foreach($name in $noticeHashes.Keys){
+    Copy-Item -LiteralPath "licenses/$name" -Destination "$dest/Conduit/licenses"
+}
+Test-ConduitNotices "$dest/Conduit"
 Copy-Item ../android/assets/m17.tsv "$dest/Conduit/licenses"
 Copy-Item ../android/Voice/codec2/COPYING "$dest/Conduit/licenses/Codec2-LGPL.txt"
 Copy-Item ../android/Voice/imbe/README.md "$dest/Conduit/licenses/P25.md"

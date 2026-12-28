@@ -14,6 +14,8 @@ try {
     [System.IO.Compression.ZipFile]::ExtractToDirectory((Resolve-Path 'dist/Conduit-Windows-x64.zip').Path,$folder.FullName)
     $built=(Resolve-Path 'dist/Conduit').Path
     Test-ConduitVersion $root
+    . "$PSScriptRoot/../PackageNotices.ps1"
+    Test-ConduitNotices $root
     $files=@(Get-ChildItem -LiteralPath $root -Recurse -File -Force)
     $expected=@(Get-ChildItem -LiteralPath $built -Recurse -File -Force |
         ForEach-Object {[IO.Path]::GetRelativePath($built,$_.FullName)})

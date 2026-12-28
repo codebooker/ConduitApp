@@ -1,6 +1,6 @@
-# Conduit for Windows • development build
+# Conduit for Windows
 
-Version 1.0.55 is a source snapshot. Clone the entire repository. The radio/ directory pins Java sources that differ from the mobile release. Both desktop apps use the same Rust crate and native radio sources.
+For the portable version, extract the entire ZIP and run Conduit.exe. For installation, run the MSI. See the [license scope](licenses/LICENSE-SCOPE.md), [PolyForm Noncommercial License 1.0.0](licenses/PolyForm-Noncommercial-1.0.0.txt) and [component notices](licenses/DEPENDENCIES.md).
 
 To follow the radio while using another app, open Settings → Radio notifications and turn on tray status and connection alerts. Minimize Conduit and hover over its tray icon. Receiving means live audio, Replaying means a recording, and Skip returns the tooltip to Listening while the channel may still be busy. Double-click the icon to restore Conduit. Caller details stay private. Turn on Include the destination to show the network and destination.
 
@@ -24,7 +24,7 @@ In **Settings → Recording & transcripts**, choose Auto, Tiny, Base or Small fo
 
 Tiny is bundled. Click Download to install Base (141 MiB) or Small (465 MiB) from Hugging Face. Conduit verifies the SHA-256 checksum before installing under %LOCALAPPDATA%\Conduit\Models. While waiting for a model, Conduit uses the largest installed model under the chosen size. The settings page shows which model is active. Radio traffic requires a network connection. Speech recognition runs on the CPU and keeps recordings on your PC.
 
-This build is for local evaluation. It is unsigned. Radio network access depends on accounts, network availability, firewalls and directory data. The desktop version uses the mobile protocol implementations with Windows audio, DNS, and account entry. It does not yet reproduce every mobile feature or account integration. See the project dependency review before redistribution.
+This Windows beta is unsigned. Radio network access depends on accounts, network availability, firewalls and directory data. The desktop version uses the mobile protocol implementations with Windows audio, DNS, and account entry. It does not yet reproduce every mobile feature or account integration. Review the bundled licenses before redistribution.
 
 ## Caller information and controls
 
@@ -119,6 +119,8 @@ Transfers include saved contacts, saved and approximate contact grids, preferred
 Home, Favorites, Logbook and Settings use a desktop layout. Drag the contact globe to rotate it and use the wheel to zoom into locator grids. Station profiles and logs are local. Automatic mobile account sync, phone hardware controls and Android background services are outside this build. Live radio operation and every network login have yet to be verified.
 
 ## Rebuild from source
+
+Clone the entire repository. The radio/ directory pins Java sources that differ from the mobile release. Both desktop apps use the same Rust crate and native radio sources.
 
 Use Windows x64, PowerShell 7, JDK 21 with jpackage, the .NET 8 SDK, CMake and Ninja, and LLVM-MinGW UCRT x64. Set JAVA_HOME and LLVM_MINGW to the respective toolchain folders. Install Rust with edition 2024 support and the x86_64-pc-windows-gnu target. From the repository root, run `cargo fetch --locked --manifest-path rust/mobile/Cargo.toml` to populate the offline cache. Then run `./build.ps1` in windows. Use build.ps1 -TestOnly to check the compiled DLL and Java classes. Run tests/Review.ps1 for layouts and DMR cases and tests/MobileRadio.ps1 for the portable Android radio and audio tests. The bundled JDK 21 uses WindowsSelectorProvider for reliable EchoLink readiness checks. Repeat the direct and proxy wake tests before changing JDKs. The build fetches checksum-pinned libraries from Maven Central and the project's pinned Whisper model. Outputs are under dist.
 

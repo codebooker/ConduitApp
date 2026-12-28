@@ -3,6 +3,7 @@
 $ErrorActionPreference='Stop'
 $base=(Resolve-Path "$PSScriptRoot/..").Path
 . "$base/ReleaseVersion.ps1"
+. "$base/PackageNotices.ps1"
 # Read the actual sequence numbers. A decompiler may infer a different
 # MajorUpgrade schedule from the same MSI action table.
 $installer=New-Object -ComObject WindowsInstaller.Installer
@@ -49,6 +50,15 @@ try{
         }
         if($path -eq 'Conduit.exe'){$target="[#"+$file.Id+"]"}
     }
+    foreach($name in $noticeHashes.Keys){
+        $path="licenses/$name"
+        $entry=$zip.GetEntry("Conduit/$path")
+        if(!$paths.Contains($path) -or !$entry){throw "Missing package notice $name"}
+        $stream=$entry.Open()
+        try{if((Get-FileHash -InputStream $stream).Hash -ne $noticeHashes[$name]){throw "Unexpected package notice $name"}}
+        finally{$stream.Dispose()}
+    }
+    Write-Output 'PASS all three public license documents match the pinned snapshot in ZIP and MSI'
     Write-Output "PASS $($files.Count) MSI destinations and file hashes match the ZIP"
 }finally{$zip.Dispose()}
 $shortcuts=$xml.GetElementsByTagName('Shortcut')
