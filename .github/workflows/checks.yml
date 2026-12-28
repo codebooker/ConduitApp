@@ -1,13 +1,13 @@
 name: Conduit checks
 on:
   push:
-    branches: [main, ci/offline-interactions]
+    branches: [main, "ci/**"]
   pull_request:
   workflow_dispatch:
 permissions:
   contents: read
 concurrency:
-  group: checks-${{ github.ref }}
+  group: conduit-checks-${{ github.ref }}
   cancel-in-progress: true
 jobs:
   core:
@@ -16,11 +16,12 @@ jobs:
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
         with: {persist-credentials: false}
-      - run: cargo test --locked --offline --release --manifest-path rust/mobile/Cargo.toml --lib
-      - run: |
-          javac -d build/buttons android/src/ControlAccess.java android/tests/ControlAccessTest.java android/src/BleMask.java android/tests/BleMaskTest.java
-          java -ea -cp build/buttons local.relay.voice.BleMaskTest
-          java -ea -cp build/buttons local.relay.voice.ControlAccessTest
+      - name: Rust channel, speech and codec tests
+        run: |
+          export CARGO_TARGET_DIR="$PWD/rust/mobile/target"
+          for crate in mobile independent-speech independent-speech/private-evaluation; do
+            cargo test --locked --offline --release --manifest-path "rust/$crate/Cargo.toml" --lib
+          done
   android:
     runs-on: ubuntu-latest
     timeout-minutes: 30
@@ -36,6 +37,8 @@ jobs:
           rustup target add x86_64-linux-android
           sed -e 's/aarch64-linux-android/x86_64-linux-android/g;s/arm64-v8a/x86_64/g;s/-j8/-j3/g' build.sh | bash
           sudo chmod 666 /dev/kvm
+      - name: Button, signal and local radio tests
+        run: bash ci/android_tests.sh
       - uses: reactivecircus/android-emulator-runner@a421e43855164a8197daf9d8d40fe71c6996bb0d
         with:
           api-level: 35

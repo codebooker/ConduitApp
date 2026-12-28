@@ -22,6 +22,10 @@ See [platform availability](https://conduitradio.app/#beta) and [beta terms](BET
 
 All four apps now include an optional setup mic check targeting speech peaks near −15 dBFS. In the offline audio test, record one phrase and compare transmit EQ settings across modes without transmitting.
 
+## Automated tests
+
+See [Conduit checks](ci/README.md) for UI coverage, radio regression tests and local commands.
+
 ## Build locally
 
 The mobile commands below assume macOS on Apple silicon, a recent Rust toolchain supporting edition 2024, and CMake. Clone the entire repository. All apps use relative paths to the shared code. Some project names and output files still use the original internal name Relay.

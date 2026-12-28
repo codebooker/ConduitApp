@@ -50,9 +50,15 @@ public final class DesktopControls {
             if (path[1].equals("Caller information")) {
                 String lookup = "RadioID lookup · DMR and P25";
                 assert !find(app.radio,lookup).isSelected();
+                var call = new Journal.Entry("sample", "12:00", "1234567", "TG 91", 7, "");
+                var directory = app.radio.directory;
+                var key = app.radio.key(call);
+                directory.cache(key).put(call.caller(), "N0ABC;Alex;" + (System.currentTimeMillis() + 60000));
+                assert app.radio.display(call).equals(call.caller());
                 for (boolean value : new boolean[]{true,false}) {
                     click(app.radio,lookup);
                     assert app.prefs.getBoolean("liveDirectory",!value) == value;
+                    assert app.radio.display(call).equals(value ? "Alex · N0ABC" : call.caller());
                 }
             }
             if (path[1].equals("Audio tests")) {
