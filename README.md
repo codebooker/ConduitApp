@@ -2,7 +2,14 @@
 
 Conduit connects amateur radio operators to digital voice networks over Wi-Fi or cellular data. This repository contains the mobile apps and the Rust voice codec they share.
 
-**Looking for the beta?** Join the [Conduit Discord](https://discord.gg/qA8uEFPEtJ), open **#beta-access** and select **Request beta access**. Official builds and invitations are announced in **#beta-downloads**. See [platform availability](https://conduitradio.app/#beta) and [beta terms](BETA-TERMS.md).
+**Looking for the beta?** Join the [Conduit Discord](https://discord.gg/qA8uEFPEtJ), open **#beta-access** and select **Request beta access**. The Beta Tester role unlocks the platform channels.
+
+- **Android 10+ (ARM64)** — Install the APK from [#android-beta-downloads](https://discord.com/channels/1582193610764320915/1586229600457859173).
+- **iPhone and iPad (iOS or iPadOS 17+)** — Install Apple’s TestFlight app, then open the invitation in [#ios-beta-downloads](https://discord.com/channels/1582193610764320915/1586942035930251425) on your device. Tap **Accept**, then **Install**. Places are limited.
+
+Desktop builds are still in development. Future releases will use [#macos-beta-downloads](https://discord.com/channels/1582193610764320915/1586942103454482646) and [#windows-beta-downloads](https://discord.com/channels/1582193610764320915/1586942154284994580).
+
+See [platform availability](https://conduitradio.app/#beta) and [beta terms](BETA-TERMS.md).
 
 | Directory | Contents |
 | --- | --- |
