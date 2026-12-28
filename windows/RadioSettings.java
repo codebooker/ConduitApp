@@ -33,7 +33,7 @@ final class RadioSettings extends JPanel {
         rows.add(option("M17 first names","m17Names",true));
         rows.add(option("NXDN · local Pi-Star list","nxdnNames",true));
         rows.add(button("Look up selected history row",()->app.journal.selected(this::heard)));
-        rows.add(new JLabel("RadioID receives IDs or call signs. NXDN uses a downloaded list."));rows.add(button("Home grid and globe",()->{app.desk.showPage(2);app.tabs.setSelectedComponent(app.contacts.globe);}));
+        rows.add(new JLabel("<html>RadioID receives IDs or call signs.<br>NXDN uses a downloaded list.</html>"));rows.add(button("Home grid and globe",()->{app.desk.showPage(2);app.tabs.setSelectedComponent(app.contacts.globe);}));
         meter=option("Radio meter","radioMeter",true);rows.add(meter);
         compass=option("Caller compass","bearing",true);rows.add(compass);rows.add(button("Caller compass settings",()->app.desk.face.configure()));
         miles=app.contacts.globe.miles;var units=new JCheckBox("Show distance in miles",miles.isSelected());

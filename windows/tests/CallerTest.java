@@ -19,6 +19,13 @@ public class CallerTest {
                 if(key.equals(n))return new Match("N0ABC","Taylor");
                 return null;
             };
+            for(String key:new String[]{"liveDirectory","starNames","ysfNames","m17Names","nxdnNames"}){
+                var caller=new Key(key,"N0ABC");
+                assert directory.enabled(caller):key;
+                prefs.putBoolean(key,false);
+                assert !new CallerDirectory(prefs,()->{}).enabled(caller):key;
+                prefs.remove(key);
+            }
             assert directory.enabled(a)&&directory.enabled(n);
             prefs.putBoolean(a.type(),false);
             directory.request(a);assert directory.pending.isEmpty();

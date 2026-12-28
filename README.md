@@ -15,7 +15,7 @@ See [platform availability](https://conduitradio.app/#beta) and [beta terms](BET
 | --- | --- |
 | [android](android/) | Android 0.1155.0 (1179), Java and native audio code for ARM64 |
 | [ios](ios/) | iPhone and iPad 0.578 (578), Swift app and widget extension |
-| [windows](windows/) | Windows 1.0.57, x64 beta |
+| [windows](windows/) | Windows 1.0.58, x64 beta |
 | [macos](macos/) | macOS 0.101.0, Apple silicon beta |
 | [rust](rust/) | Voice processing for DMR, D-STAR, System Fusion and NXDN |
 | [shared/whisper](shared/whisper/) | whisper.cpp 1.9.6 source subset for on-device transcription |

@@ -11,10 +11,12 @@ $cp="$classes;build/jars/zxing.jar;build/jars/jsvg.jar;build/jars/flatlaf.jar;bu
 if($LASTEXITCODE){throw 'Review test compilation failed'}
 if($InteractiveDesktop){
     # Requires a normal, unlocked Windows session that can give the two test windows focus.
-    & "$jdk/bin/javac" -encoding UTF-8 -cp $cp -d build/tests tests/BackgroundReply.java tests/WindowsSpeakerPathTest.java tests/WindowsBackgroundTest.java tests/WindowsSettingsSearchTest.java tests/WindowsRecordFocusTest.java
+    & "$jdk/bin/javac" -encoding UTF-8 -cp $cp -d build/tests tests/BackgroundReply.java tests/WindowsSpeakerPathTest.java tests/WindowsBackgroundTest.java tests/WindowsSettingsSearchTest.java tests/WindowsRecordFocusTest.java tests/WindowsPingStatsTest.java
     if($LASTEXITCODE){throw 'Interactive test compilation failed'}
     & "$jdk/bin/java" -ea '-Djava.library.path=build' '-Dconduit.layoutTest=true' -cp $cp local.relay.voice.WindowsRecordFocusTest
     if($LASTEXITCODE){throw 'Offline audio recording focus failed'}
+    & "$jdk/bin/java" -ea '-Djava.library.path=build' '-Dconduit.layoutTest=true' -cp $cp local.relay.voice.WindowsPingStatsTest
+    if($LASTEXITCODE){throw 'Home Stats ping check failed'}
     & "$jdk/bin/java" -ea '-Djava.library.path=build' '-Dconduit.layoutTest=true' -cp $cp local.relay.voice.WindowsSettingsSearchTest
     if($LASTEXITCODE){throw 'Settings navigation test failed'}
     & "$jdk/bin/java" -ea '-Djava.nio.channels.spi.SelectorProvider=sun.nio.ch.WindowsSelectorProvider' '-Djava.library.path=build' '-Dconduit.layoutTest=true' -cp $cp local.relay.voice.WindowsBackgroundTest
