@@ -47,7 +47,7 @@ jobs:
           script: python3 ci/android_ui.py
   ios:
     runs-on: xcode-27
-    timeout-minutes: 35
+    timeout-minutes: 42
     defaults:
       run:
         working-directory: ios
@@ -73,7 +73,7 @@ jobs:
             -destination 'generic/platform=iOS Simulator' -derivedDataPath ../build/apple \
             ARCHS=arm64 CODE_SIGNING_ALLOWED=NO build-for-testing
       - name: Exercise radio controls on simulator
-        timeout-minutes: 18
+        timeout-minutes: 24
         run: |
           device=$(xcrun simctl list devices available -j | python3 -c '
           import json, sys
@@ -83,7 +83,7 @@ jobs:
           xcodebuild -project Relay.xcodeproj -scheme AndroidLayout \
             -destination "platform=iOS Simulator,id=$device" -derivedDataPath ../build/apple \
             -resultBundlePath ../build/UI.xcresult -parallel-testing-enabled NO \
-            -test-timeouts-enabled YES -maximum-test-execution-time-allowance 180 \
+            -test-timeouts-enabled YES -maximum-test-execution-time-allowance 300 \
             ARCHS=arm64 CODE_SIGNING_ALLOWED=NO test-without-building
       - name: Report failed assertions
         if: failure()

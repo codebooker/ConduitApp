@@ -900,6 +900,9 @@ final class DmrHeartbeatTest extends Loop {
                                 // fall through
                             case 7:
                                 assert m.connected&&"online".equals(notices.poll()):label;
+                                // A retry and its predecessor have indistinguishable replies.
+                                String rtt=m.dmrPingText();
+                                assert scenario.equals("retry")?rtt.equals("Waiting for reply"):rtt.endsWith(" ms"):label+" "+rtt;
                                 m.disconnect();return 0;
                             default:throw new AssertionError(label);
                         }

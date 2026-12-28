@@ -5,9 +5,9 @@
 | Check | What a failure can catch |
 | --- | --- |
 | Rust | Channel round trips, pitch, speech synthesis and receiver regressions across three crates |
-| Android | Hardware PTT and Bluetooth edge cases, packet reordering, receiver levels, gaps and underruns. An API 35 emulator runs first launch, setup navigation, RadioID toggling, settings search and offline EQ controls. |
-| iPhone | The AndroidLayout scheme runs RadioLayoutTests on the simulator. Examples include duplicate favorites, simulated radio state, on-screen PTT preferences, diagnostics, drafts, globe and Direct Tune. |
-| Windows and macOS | Each Java source tree runs separately under a virtual Linux display. Checks cover four tabs, ten settings paths, Back, cached caller display, offline mode selection, packet loss arithmetic and the Stats dialog. |
+| Android | Hardware PTT and Bluetooth edge cases, packet reordering, DMR ping, receiver levels, gaps and underruns. An API 35 emulator runs first launch, setup navigation, RadioID toggling, settings search and offline EQ controls. |
+| iPhone | The AndroidLayout scheme runs RadioLayoutTests on the simulator. Swift tests also check DMR ping and exact call sign matches. Examples of UI checks include duplicate favorites, simulated radio state, on-screen PTT preferences, diagnostics, drafts, globe and Direct Tune. |
+| Windows and macOS | Each Java source tree runs separately under a virtual Linux display. Checks cover four tabs, ten settings paths, Back, caller cache, opt-outs, delayed lookup results, DMR ping, offline mode selection, packet loss arithmetic and the Stats dialog. |
 
 ## Running locally
 

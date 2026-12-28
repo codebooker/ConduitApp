@@ -101,7 +101,7 @@ public class Loop implements Master.Listener {
         check(!m.enabled()&&!m.reserve());
         check(m.unlockGroup(91,60,false));
         Press capped=new Press(m,()->true,15);capped.count=249;check(!capped.put(audio));
-        try{m.beginEcho();throw new AssertionError();}catch(java.io.IOException expected){}
+        try{m.beginEcho(m.pressRoute());throw new AssertionError();}catch(java.io.IOException expected){}
         check(m.tune(3100)&&!m.enabled()&&!m.reserve());check(!m.tune(93));byte[] next=recv(0x901);
         check(next[4]==28&&next[5]==12&&m.tg==91);
         send(0x901,empty);check(Arrays.equals(recv(0x902),sub));check(m.tg==91);
@@ -334,7 +334,7 @@ public class Loop implements Master.Listener {
                     clock[0]+=11001;
                     check(!m.canBeginEcho());
                     m.acknowledge(Master.now());
-                    m.beginEcho();
+                    m.beginEcho(m.pressRoute());
                 }
                 else{
                     check(m.unlockGroup(91,15,true));
@@ -375,7 +375,7 @@ public class Loop implements Master.Listener {
             m.cancelled=true;
             check(!m.canBeginEcho());
             m.cancelled=false;
-            m.beginEcho();check(!m.canBeginEcho());m.writeVoice(audio);m.endCall();
+            m.beginEcho(m.pressRoute());check(!m.canBeginEcho());m.writeVoice(audio);m.endCall();
             check(m.canBeginEcho());
             long now=Master.now();
             m.voice(0x911,1,reply,now);
@@ -388,13 +388,13 @@ public class Loop implements Master.Listener {
             m.voice(0x911,5,reply,now+40);
             m.voice(0x920,6,audio,now+40);
             if(listener.count!=2)throw new AssertionError("Replayed a completed echo");
-            m.beginEcho();m.writeVoice(audio);m.endCall();
+            m.beginEcho(m.pressRoute());m.writeVoice(audio);m.endCall();
             m.voice(0x911,10,reply,now+60);
             m.voice(0x920,11,audio,now+60);
             m.voice(0x920,13,audio,now+61);
             check(listener.count==3);
             // A new press must retire queued bursts and require its own header.
-            m.beginEcho();m.writeVoice(audio);m.endCall();
+            m.beginEcho(m.pressRoute());m.writeVoice(audio);m.endCall();
             m.voice(0x920,12,audio,now+62);
             m.expireReceive(now+300);
             if(listener.count!=3)throw new AssertionError("Old speech crossed into the next test");
@@ -407,7 +407,7 @@ public class Loop implements Master.Listener {
             m.voice(0x920,25,audio,now+551);
             check(listener.count==4);
             // No END. The idle cutoff must consume this one-shot window.
-            m.beginEcho();m.writeVoice(audio);m.endCall();
+            m.beginEcho(m.pressRoute());m.writeVoice(audio);m.endCall();
             m.voice(0x911,30,reply,now+600);
             m.voice(0x920,31,audio,now+601);
             check(listener.count==5);
@@ -417,7 +417,7 @@ public class Loop implements Master.Listener {
             m.voice(0x920,33,audio,idle+2);
             if(listener.count!=5)throw new AssertionError("Late speech after missing Parrot END");
             // A new header overtaking a pending END also closes this reply.
-            m.beginEcho();m.writeVoice(audio);m.endCall();
+            m.beginEcho(m.pressRoute());m.writeVoice(audio);m.endCall();
             m.voice(0x911,40,reply,idle+10);
             m.voice(0x920,41,audio,idle+11);
             check(listener.count==6);
@@ -427,7 +427,7 @@ public class Loop implements Master.Listener {
             if(listener.count!=6)throw new AssertionError("Second reply before reordered END");
             // Header alone does not satisfy a request. After UI timeout
             // neither its queued data nor a fresh header can resume it.
-            m.beginEcho();m.writeVoice(audio);m.endCall();
+            m.beginEcho(m.pressRoute());m.writeVoice(audio);m.endCall();
             m.voice(0x911,50,reply,idle+20);
             check(m.stopWaitingForEcho());
             m.voice(0x920,51,audio,idle+21);
@@ -436,7 +436,7 @@ public class Loop implements Master.Listener {
             check(listener.count==6);
             // The next request still works. A delayed UI timer cannot
             // interrupt an answer already being delivered to the listener.
-            m.beginEcho();m.writeVoice(audio);m.endCall();
+            m.beginEcho(m.pressRoute());m.writeVoice(audio);m.endCall();
             m.voice(0x911,60,reply,idle+30);
             m.voice(0x920,61,audio,idle+31);
             check(!m.stopWaitingForEcho());
@@ -462,7 +462,7 @@ public class Loop implements Master.Listener {
             client.connected=true;client.acknowledge(Master.now());
             check(!client.unlockGroup(91,60,true)&&!client.enabled()&&!client.reserve());
             check(!client.canBeginEcho());
-            try{client.beginEcho();throw new AssertionError();}catch(java.io.IOException expected){}
+            try{client.beginEcho(client.pressRoute());throw new AssertionError();}catch(java.io.IOException expected){}
             try{client.startGroup();throw new AssertionError();}catch(java.io.IOException expected){}
             try{client.writeVoice(new byte[27]);throw new AssertionError();}catch(java.io.IOException expected){}
             client.disconnect();

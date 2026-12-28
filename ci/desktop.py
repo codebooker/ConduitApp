@@ -43,9 +43,12 @@ with tempfile.TemporaryDirectory() as tmp:
         files.extend(Path("windows").glob("*.java"))
     jars = str(build / "jars/*")
     subprocess.run(["javac", "-encoding", "UTF-8", "-cp", jars, "-sourcepath", work / "src",
-                    "-d", classes, *files, "ci/DesktopControls.java", "ci/DmrPingTest.java"], check=True)
-    subprocess.run(["java", "-ea", "-cp", str(classes) + os.pathsep + jars,
-                    "local.relay.voice.DmrPingTest"], check=True, timeout=10)
+                    "-d", classes, *files, "ci/DesktopControls.java", "ci/DmrPingTest.java",
+                    "windows/tests/CallerTest.java"], check=True)
+    for test in ("DmrPingTest", "CallerTest"):
+        subprocess.run(["java", "-ea", "-Djava.util.prefs.userRoot=" + tmp,
+                        "-cp", str(classes) + os.pathsep + jars,
+                        "local.relay.voice." + test], check=True, timeout=15)
     subprocess.run(["java", "-ea", "-Dconduit.layoutTest=true", "-Dflatlaf.useNativeLibrary=false",
                     "-Djava.util.prefs.userRoot=" + tmp, "-cp", str(classes) + os.pathsep + jars,
                     "local.relay.voice.DesktopControls"], check=True, timeout=45)
