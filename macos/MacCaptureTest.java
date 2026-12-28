@@ -133,11 +133,13 @@ final class MacCaptureTest {
                 assert opened.await(1,java.util.concurrent.TimeUnit.SECONDS);
             }
             synchronized(m){
-                m.traffic(false);
+                // Check an empty payload before announcing a competing carrier.
+                // After traffic(), the watchdog may cancel the hold immediately.
                 if(!early){
                     s.audio(2345678,new byte[0],0);
                     assert s.queue.isEmpty()&&s.hold.live(System.nanoTime());
                 }
+                m.traffic(false);
                 s.audio(2345678,new byte[27],0);
                 assert s.sampleCount==480&&s.queue.size()==1:"lost first burst";
                 var block=s.queue.peek();

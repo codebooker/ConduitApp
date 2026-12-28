@@ -4,7 +4,7 @@ Version 0.99.0 for Apple silicon. Clone the whole repository. The Mac-specific J
 
 ## Build locally
 
-On an Apple silicon Mac with Xcode command-line tools, CMake, an edition 2024 Rust toolchain, Python 3 and Homebrew openjdk@27, run `cargo fetch --locked --manifest-path rust/mobile/Cargo.toml` and then `bash macos/build.sh` from the repository root. Override JAVA_HOME for another JDK 27 location. Set CONDUIT_MODEL to an existing ggml-tiny.en.bin or let the script download and verify it. The script verifies dependencies against windows/build.ps1, runs offline tests and places the app path in macos/build/current. Only an ad hoc local signature is generated. Keep builds private pending licensing and release review.
+On an Apple silicon Mac with Xcode command-line tools, CMake, an edition 2024 Rust toolchain, Python 3 and Eclipse Temurin JDK 27, run `cargo fetch --locked --manifest-path rust/mobile/Cargo.toml` and then `bash macos/build.sh` from the repository root. Set JAVA_HOME to the self-contained JDK. The build checks for dependencies on local Homebrew libraries and packages FlatLaf without its optional native helpers. Set CONDUIT_MODEL to an existing ggml-tiny.en.bin or let the script download and verify it. The script verifies dependencies against windows/build.ps1, runs offline tests and places the app path in macos/build/current. Only an ad hoc local signature is generated. Keep builds private pending licensing and release review.
 
 ## First use
 
