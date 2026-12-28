@@ -1,6 +1,6 @@
 # Conduit for macOS
 
-Version 0.101.0 for Apple silicon. Clone the whole repository. The Mac-specific Java sources are in src. The build uses shared native code, Windows map data and the iOS app icon.
+Version 0.102.0 for Apple silicon. Clone the whole repository. The Mac-specific Java sources are in src. The build uses shared native code, Windows map data and the iOS app icon.
 
 ## Build locally
 

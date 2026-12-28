@@ -13,14 +13,16 @@ See [platform availability](https://conduitradio.app/#beta) and [beta terms](BET
 
 | Directory | Contents |
 | --- | --- |
-| [android](android/) | Android 0.1155.0 (1179), Java and native audio code for ARM64 |
-| [ios](ios/) | iPhone and iPad 0.578 (578), Swift app and widget extension |
+| [android](android/) | Android 0.1156.0 (1180), Java and native audio code for ARM64 |
+| [ios](ios/) | iPhone and iPad 0.579 (579), Swift app and widget extension |
 | [windows](windows/) | Windows 1.0.58, x64 beta |
-| [macos](macos/) | macOS 0.101.0, Apple silicon beta |
+| [macos](macos/) | macOS 0.102.0, Apple silicon beta |
 | [rust](rust/) | Voice processing for DMR, D-STAR, System Fusion and NXDN |
 | [shared/whisper](shared/whisper/) | whisper.cpp 1.9.6 source subset for on-device transcription |
 
-All four apps now include an optional setup mic check targeting speech peaks near −15 dBFS. In the offline audio test, record one phrase and compare transmit EQ settings across modes without transmitting.
+Live caller lookups start enabled on all four platforms. RadioID receives heard IDs or call signs. NXDN uses a downloaded list. Search Settings for RadioID to change lookup preferences. Existing opt-outs are preserved. While connected to DMR, open the receive stats to see server ping in milliseconds.
+
+All four apps include an optional setup mic check targeting speech peaks near −15 dBFS. In the offline audio test, record one phrase and compare transmit EQ settings across modes without transmitting.
 
 ## Automated tests
 
