@@ -13,10 +13,11 @@ final class LocalCheck {
         if(busy||desk.ui.session!=null)return;
         desk.ui.replayAudio.stop();audio=null;busy=recording=true;
         var mode=desk.ui.transmitGain.current();int db=desk.ui.transmitGain.gain();
+        int profile=MicCalibration.profile(desk.ui.prefs,db);
         String level=mode.title+"  ·  "+TransmitGain.labelDb(db);
         desk.ui.status("Local mic test  ·  "+level);
         capture.start(()->recording,(frame,ms)->desk.local.sample(frame,0,frame.length),
-            raw->TransmitGain.preview(raw,mode,db),processed->{
+            raw->TransmitGain.preview(raw,mode,db,profile),processed->{
                 busy=recording=false;desk.ui.lastAudio=null;
                 int peak=0;
                 for(short sample:processed)peak=Math.max(peak,Math.abs((int)sample));

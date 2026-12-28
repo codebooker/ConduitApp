@@ -640,7 +640,36 @@ public class Main extends Activity{
     private LinearLayout m17Options;
     private boolean testLighter;
     private boolean m17Test(int choice){return choice==4||choice==5;}
-    void enterAudioTest(){
+    int testEQ;
+    private boolean autoSetup,autoSaved;
+    private Button equalizer,autoGain;
+    private CheckBox previewGain;
+    private TextView levelAdvice;
+    private MicSetup measurement;
+    void changeEQ(int eq){
+        if(!canCompare())return;
+        if(busy)cancel();
+        previewGain.setChecked(false);
+        testEQ=eq;measurement=null;autoSaved=false;
+        if(clips==null){update();return;}
+        int g=++generation;
+        short[] raw=clips[0];
+        busy=true;message("Checking peak level…");
+        worker.execute(()->{
+            MicSetup result;
+            try{result=MicSetup.measure(raw,eq,()->g==generation);}
+            catch(RuntimeException e){post(g,()->{busy=false;message("Try another recording");});return;}
+            post(g,()->{busy=false;measurement=result;message("Tap a mode to preview");});
+        });
+    }
+    void enterAudioTest(){enterAudioTest(false);}
+    void enterAudioTest(boolean setup){
+        if(master!=null||joining!=null||held||busy||journal.companion())return;
+        if(audioStopped){journal.toast("Start audio in Settings → Sound first");return;}
+        previewGain.setChecked(false);
+        testEQ=MicSetup.profile(this);autoSetup=setup;autoSaved=false;measurement=null;
+        clips=null;filteredMode=1;filteredDb=TxGain.DMR.read(this);
+        if(setup)mode=0;
         testLighter=rx.lighterM17;
         diagnostic=true;
         message("Ready to record");
@@ -914,6 +943,23 @@ public class Main extends Activity{
         infoPanel.addView(normal,-1,-2);compass=new Compass(this,bearings);compass.setVisibility(View.GONE);
         compass.normal=normal;compass.reserve();infoPanel.addView(compass,-1,-1);hero.addView(infoPanel,-1,-2);meter=new RadioMeter(this);hero.addView(meter,-1,-2);root.addView(hero,-1,-2);
         versions=box(false);
+        levelAdvice=label("",14,muted);versions.addView(levelAdvice,-1,-2);
+        equalizer=button("Transmit EQ",card,mint);
+        equalizer.setOnClickListener(v->MicSetup.edit(this));
+        add(versions,equalizer,48);
+        previewGain=new CheckBox(this);
+        previewGain.setText("Preview suggested gain");
+        previewGain.setTextColor(white);
+        previewGain.setMinHeight(dp(48));
+        versions.addView(previewGain,-1,-2);
+        autoGain=button("Apply EQ and auto-set all gains",card,mint);
+        autoGain.setOnClickListener(v->{
+            if(!canCompare()||measurement==null||measurement.db==MicSetup.NONE)return;
+            previewGain.setChecked(false);
+            measurement.save(this,testEQ);autoSaved=true;filteredDb=measurement.db;
+            update();
+        });
+        add(versions,autoGain,48);
         clip=label("",13,muted);clip.setMaxLines(1);fit(clip,10,14);add(root,clip,28);
         for(int[] order:new int[][]{{0,1,11},{2,3,6},{4,5,7},{8,10,9}}){
             LinearLayout row=box(true);
@@ -1276,6 +1322,15 @@ public class Main extends Activity{
                     style.setContentDescription((clips==null?"Select ":"Play ")+labels[mode]+" "+style.getText());
                 }
             }
+            equalizer.setEnabled(canCompare());
+            equalizer.setText(testEQ==MicSetup.profile(this)?"Transmit EQ":"Transmit EQ · Preview");
+            levelAdvice.setText(clips==null||measurement==null?
+                "Speak normally for five seconds, including a louder word."+(autoSetup?" Release to set all gains offline.":""):
+                (autoSaved?"Saved for all modes · ":measurement.db==MicSetup.NONE?"":"Suggested · ")+measurement.result);
+            autoGain.setVisibility(clips!=null&&measurement!=null&&!autoSaved&&measurement.db!=MicSetup.NONE?View.VISIBLE:View.GONE);
+            autoGain.setEnabled(canCompare());
+            previewGain.setVisibility(autoGain.getVisibility());
+            previewGain.setEnabled(canCompare());
             clip.setText(clips==null?"First playback  ·  "+playbackName(mode):
                 String.format(java.util.Locale.US,"%.1f s  ·  %s",clips[0].length/16000.,playbackName(mode)));
             for(int i=0;i<choices.length;i++){
@@ -1310,7 +1365,7 @@ public class Main extends Activity{
         if(net&&master.listenOnly)hint.setText("Listen only  ·  All PTT controls locked");
         if(net&&master.nxdn!=null&&master.id==0)hint.setText("Listen only  ·  Set NXDN ID in Settings for PTT");
         if(net&&master.tgif!=null)hint.setText(master.listenOnly?(Destination.tgif(master.tg)?"Listen only  ·  Set static groups in TGIF Self-Care":"Listen only  ·  All PTT controls locked"):"PTT sends to "+master.target()+"  ·  Slot 2");
-        action.setVisibility(!allowed()||diagnostic&&busy?View.VISIBLE:View.GONE);
+        action.setVisibility(ControlAccess.showAudioAction(allowed(),diagnostic,busy,held,source)?View.VISIBLE:View.GONE);
         if(journal.companion()){
             talk.setVisibility(View.GONE);mute.setVisibility(View.GONE);ptt.setVisibility(View.GONE);
             if(net&&online)badge.setText("RX ONLY");
@@ -1868,7 +1923,11 @@ public class Main extends Activity{
         final PttInput press=record&&"ble".equals(source)?ble.press():null;
         final short[][] previous=clips;
         final int reference=choice>=2?choice:record?1:filteredMode;
-        final int priorGain=record?0:filteredDb;
+        final int priorGain=record?TxGain.DMR.read(this):filteredMode>=2?TxGain.preview(filteredMode).read(this):filteredDb;
+        final int eq=testEQ;
+        final boolean calibrate=record&&autoSetup;
+        final int trial=!record&&previewGain.isChecked()&&measurement!=null?measurement.db:MicSetup.NONE;
+        if(record){previewGain.setChecked(false);measurement=null;autoSaved=false;}
         if(!record)comparisonGeneration=g;
         busy=true;message(headset?"Opening Bluetooth audio…":phone?"Opening device audio…":"Opening Motorola audio…");
         worker.execute(()->{
@@ -1884,8 +1943,11 @@ public class Main extends Activity{
                     if(raw==null||raw.length==0)throw new IllegalStateException("Try a longer sample");
                 }
                 // Re-render from the same original when the user adjusts transmit gain.
-                final int gain=choice>=2?TxGain.preview(choice).read(this):priorGain;
-                if(choice>=1)try(PcmFilter.Trim trim=new PcmFilter.Trim(gain)){
+                final MicSetup check=record?MicSetup.measure(data[0],eq,()->g==generation):null;
+                if(g!=generation)return;
+                final boolean apply=calibrate&&check.db!=MicSetup.NONE;
+                final int gain=apply?check.db:trial!=MicSetup.NONE?trial:choice>=2?TxGain.preview(choice).read(this):priorGain;
+                if(choice>=1)try(PcmFilter.Trim trim=MicSetup.trim(this,gain,eq,apply||trial!=MicSetup.NONE)){
                     short[] sample=choice==1?PcmFilter.preview(data[0],reference,()->g==generation)
                         :choice<=3?render(data[0],choice)
                         :choice==11?YsfVoice.compareNxdn(data[0],()->g==generation)
@@ -1901,6 +1963,10 @@ public class Main extends Activity{
                 }
                 final short[][] done=data;
                 post(g,()->{
+                    if(record)measurement=check;
+                    if(apply&&diagnostic&&master==null){
+                        check.save(this,eq);autoSaved=true;autoSetup=false;
+                    }
                     clips=done;comparisonGeneration=g;
                     filteredMode=reference;filteredDb=gain;
                     message("Playing "+playbackName(choice));

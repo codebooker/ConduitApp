@@ -59,7 +59,8 @@ if(Test-Path -LiteralPath $testOutput){
 }
 New-Item -ItemType Directory -Path $testOutput | Out-Null
 $cp="$classes;build/jars/zxing.jar;build/jars/jsvg.jar;build/jars/flatlaf.jar;build/jars/json.jar;build/jars/gson.jar;build/tests"
-Invoke-JdkTool javac @('-cp',$cp,'-sourcepath',"build/src-$buildId",'-d','build/tests','DesktopTest.java','tests/WindowsRecoveryTest.java','tests/WindowsMicTest.java','tests/WindowsRoutesTest.java','tests/PitchTest.java','tests/RadioParityTest.java','tests/CallerTest.java','tests/DeviceSyncTest.java','tests/LogbookTest.java','tests/TransmitGainTest.java','tests/AudioTestsTest.java','tests/SpeechModelsTest.java','tests/GlobeSpeakerTest.java','tests/BrandMeisterSyncTest.java','../android/tests/Loop.java','../android/tests/SwitchTest.java','../android/tests/P25OrderTest.java','../android/tests/ReflectorOrderTest.java','../android/tests/BleMaskTest.java','../android/tests/M17Test.java','../android/tests/M17SenderTest.java')
+Invoke-JdkTool javac @('-cp',$cp,'-sourcepath',"build/src-$buildId",'-d','build/tests','DesktopTest.java','tests/WindowsRecoveryTest.java','tests/WindowsMicTest.java','tests/WindowsRoutesTest.java','tests/PitchTest.java','tests/RadioParityTest.java','tests/CallerTest.java','tests/DeviceSyncTest.java','tests/LogbookTest.java','tests/TransmitGainTest.java','tests/AudioTestsTest.java','tests/WindowsEQTest.java','tests/SpeechModelsTest.java','tests/GlobeSpeakerTest.java','tests/BrandMeisterSyncTest.java','../android/tests/Loop.java','../android/tests/SwitchTest.java','../android/tests/P25OrderTest.java','../android/tests/ReflectorOrderTest.java','../android/tests/BleMaskTest.java','../android/tests/M17Test.java','../android/tests/M17SenderTest.java')
+Invoke-JdkTool java @('-ea','-Dconduit.layoutTest=true','-Djava.library.path=build','-cp',$cp,'local.relay.voice.WindowsEQTest')
 foreach ($test in 'SwitchTest','P25OrderTest','ReflectorOrderTest','BleMaskTest','M17Test','M17SenderTest','DesktopTest','WindowsRecoveryTest','WindowsMicTest','PitchTest','RadioParityTest','CallerTest','DeviceSyncTest','LogbookTest','TransmitGainTest','AudioTestsTest','SpeechModelsTest'){
     Invoke-JdkTool java @('-ea','-Djava.nio.channels.spi.SelectorProvider=sun.nio.ch.WindowsSelectorProvider','-Djava.library.path=build','-cp',$cp,"local.relay.voice.$test")
 }
@@ -113,7 +114,7 @@ Invoke-JdkTool jpackage @('--type','app-image','--app-version',$releaseVersion,'
 Test-ConduitVersion "$dest/Conduit"
 if (!(Test-Path deps/tiny.en.bin)) { Invoke-WebRequest "https://huggingface.co/ggerganov/whisper.cpp/resolve/main/ggml-tiny.en.bin?download=true" -OutFile deps/tiny.en.bin }
 if ((Get-FileHash deps/tiny.en.bin).Hash -ne "921E4CF8686FDD993DCD081A5DA5B6C365BFDE1162E72B08D75AC75289920B1F"){throw "Model checksum mismatch"}
-dotnet publish Bluetooth/ConduitBluetooth.csproj -c Release -o "$dest/Conduit/Bluetooth"
+dotnet publish Bluetooth/ConduitBluetooth.csproj -c Release -p:CopyOutputSymbolsToPublishDirectory=false -p:PublishRepositoryUrl=false -p:IncludeSourceRevisionInInformationalVersion=false -o "$dest/Conduit/Bluetooth"
 if($LASTEXITCODE){throw "Bluetooth build failed"}
 & "$dest/Conduit/Bluetooth/ConduitBluetooth.exe" --self-test
 if($LASTEXITCODE){throw "Bluetooth report check failed"}
@@ -129,6 +130,7 @@ Test-ConduitNotices "$dest/Conduit"
 Copy-Item ../android/assets/m17.tsv "$dest/Conduit/licenses"
 Copy-Item ../android/Voice/codec2/COPYING "$dest/Conduit/licenses/Codec2-LGPL.txt"
 Copy-Item ../android/Voice/imbe/README.md "$dest/Conduit/licenses/P25.md"
+& "$PSScriptRoot/tests/PackagePaths.ps1" "$dest/Conduit"
 New-Item -ItemType Directory -Force $AppOutput | Out-Null
 Copy-Item "$dest/Conduit" $AppOutput -Recurse -Force
 tar.exe -a -cf dist/Conduit-Windows-x64.zip -C $dest Conduit

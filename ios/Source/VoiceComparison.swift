@@ -26,9 +26,10 @@ enum VoiceComparison: String, CaseIterable {
     pair(samples, db: db, lighter: lighter)?.decoded
   }
 
-  func pair(_ samples: [Int16], db: Int, lighter: Bool? = nil)
+  func pair(_ samples: [Int16], db: Int, lighter: Bool? = nil, eq: VoiceEQ = VoiceEQ(), protect: Bool = false)
     -> (filtered: [Float], decoded: [Float])? {
     guard mode != nil, !samples.isEmpty, samples.count % 160 == 0 else { return nil }
+    var chain = VoiceChain(eq, protect: protect)
     let scale = TransmitGain.scale(db)
     let codec = Codec(self == .dmr || self == .fusion || self == .nxdn,
                       p25: self == .p25, m17: self == .m17 || self == .m17Low,
@@ -52,7 +53,7 @@ enum VoiceComparison: String, CaseIterable {
       if Task.isCancelled { return nil }
       var block = Array(samples.dropFirst(offset).prefix(size))
       block += repeatElement(Int16(0), count: size - block.count)
-      let pcm = TransmitGain.apply(block, scale: scale)
+      let pcm = chain.apply(block, scale: scale)
       // Keep the actual encoder input, excluding packet padding and decoder flush.
       if offset < samples.count {
         filtered.append(contentsOf: pcm.prefix(samples.count - offset).map { Float($0) / 32768 })
@@ -112,6 +113,8 @@ enum VoiceComparison: String, CaseIterable {
 
 struct ComparisonButtons: View {
   @ObservedObject var radio: Console
+  let eq: VoiceEQ
+  let trialGain: Int?
   @State private var lighter = UserDefaults.standard.bool(forKey: "m17Light")
   @State private var lastM17: VoiceComparison?
   @Environment(\.dynamicTypeSize) private var textSize
@@ -123,7 +126,7 @@ struct ComparisonButtons: View {
         let selected = radio.comparison == choice
         Button {
           lastM17 = choice.mode == .m17 ? choice : nil
-          radio.compare(choice, lighter: lighter)
+          radio.compare(choice, lighter: lighter, eq: eq, trialGain: trialGain)
         } label: {
           Text(choice.rawValue).font(.headline).minimumScaleFactor(0.8)
             .frame(maxWidth: .infinity, minHeight: 48)
@@ -141,7 +144,7 @@ struct ComparisonButtons: View {
           Text("Lighter").tag(true)
         }.pickerStyle(.segmented)
           .onChange(of: lighter) { _, value in
-            radio.compare(lastM17, lighter: value)
+            radio.compare(lastM17, lighter: value, eq: eq, trialGain: trialGain)
           }
         Text("Switch to replay this phrase. Your Sound settings stay the same.")
           .font(.footnote).foregroundStyle(radioMuted)
@@ -151,11 +154,77 @@ struct ComparisonButtons: View {
 }
 
 struct OfflineVoiceTest: View {
+  @State private var eq = VoiceEQ.load()
+  @State private var measurement: VoiceChain.Result?
+  @State private var applied = false
+  @State private var showEQ = false
+  @State private var previewAuto = false
+  @State private var savedEQ = VoiceEQ.load()
+  let calibrating: Bool
+  init(radio: Console, calibrating: Bool = false) {
+    self.radio = radio
+    self.calibrating = calibrating
+  }
+  private var trialGain: Int? {
+    if case let .level(db, _) = measurement, !applied, previewAuto { return db }
+    return nil
+  }
+  private func applyLevels() {
+    guard case let .level(db, _) = measurement, !radio.held, !radio.connected,
+          radio.recordedMode != nil else { return }
+    eq.save()
+    savedEQ = eq
+    for mode in TransmitGain.allCases { UserDefaults.standard.set(db, forKey: mode.key) }
+    UserDefaults.standard.set(db, forKey: "calibratedGain")
+    applied = true
+  }
+  private func band(_ name: String, _ value: Binding<Int>) -> some View {
+    Stepper("\(name)  \(value.wrappedValue) dB", value: value, in: -6...6)
+      .frame(minHeight: 44)
+  }
+  @ViewBuilder private var levels: some View {
+    if let measurement {
+      VStack(alignment: .leading, spacing: 10) {
+        switch measurement {
+        case .tooShort: Text("Hold for at least two seconds and speak a full phrase.")
+        case .clipped: Text("Mic clipped. Move back a little and record again.")
+        case .tooQuiet: Text("Too little speech. Check the mic and try again at normal volume.")
+        case .tooLoud: Text("Lower the EQ boosts and try again.")
+        case let .level(db, peak):
+          Text(applied ? "Saved for all modes" : "Suggested gain for all modes").font(.headline)
+          Text("\(db) dB gain · \(TransmitPeaks.label(peak)) peak").monospacedDigit()
+          if !applied {
+            Toggle("Preview suggested gain", isOn: $previewAuto)
+            Button("Apply EQ and auto-set all gains") { applyLevels() }.frame(minHeight: 44)
+            Text("Replaces individual gains. Peaks are limited to −15 dBFS before encoding at this setting.")
+              .font(.footnote).foregroundStyle(radioMuted)
+          }
+        }
+        DisclosureGroup("Transmit EQ", isExpanded: $showEQ) {
+          band("Low · 300 Hz", $eq.bass)
+          band("Mid · 1.1 kHz", $eq.mid)
+          band("High · 2.6 kHz", $eq.high)
+          Button("Reset to flat") { eq = VoiceEQ() }.frame(minHeight: 44)
+          if savedEQ != eq {
+            Button("Save EQ only · keep current gains") {
+              eq.save()
+              savedEQ = eq
+              previewAuto = false
+            }.frame(minHeight: 44)
+          }
+          Text("Tap a mode below to preview this recording. Save to use these settings on air.")
+            .font(.footnote).foregroundStyle(radioMuted)
+        }
+      }.padding(14).background(card, in: RoundedRectangle(cornerRadius: 16))
+    }
+  }
   @ObservedObject var radio: Console
   var body: some View {
     ScrollView {
       VStack(spacing: 12) {
-        Text("Record once, then tap a mode to hear the same phrase. Nothing goes on the air.")
+        Text(calibrating
+          ? "Hold to test. Speak for five seconds at your usual distance, including a louder word. Release to set all gains automatically. Nothing goes on the air."
+          : "Speak normally for five seconds, including a louder word. Release to check your level and compare modes offline.")
           .font(.subheadline).foregroundStyle(radioMuted).frame(maxWidth: .infinity, alignment: .leading)
         Text(radio.note).multilineTextAlignment(.center).frame(minHeight: 44)
         if radio.ready && !radio.connected {
@@ -167,12 +236,23 @@ struct OfflineVoiceTest: View {
         } else if !radio.pending && !radio.connected {
           Button("Prepare microphone") { radio.prepareComparison() }.frame(minHeight: 48)
         }
-        ComparisonButtons(radio: radio)
+        levels
+        ComparisonButtons(radio: radio, eq: eq, trialGain: trialGain)
         Text("Original plays the mic recording. Tap a mode, then Filtered to hear what went into that codec at the same transmit gain.")
           .font(.footnote).foregroundStyle(radioMuted)
       }.padding(.horizontal, 16).padding(.vertical, 8)
     }
     .navigationTitle("Offline voice test").navigationBarTitleDisplayMode(.inline)
+    .onChange(of: radio.recordedMode) { _, recorded in
+      applied = false
+      previewAuto = false
+      measurement = recorded == nil ? nil : radio.micMeasurement(eq)
+      if recorded != nil && calibrating && eq == VoiceEQ.load() { applyLevels() }
+    }
+    .onChange(of: eq) { _, value in
+      applied = false
+      if radio.recordedMode != nil { measurement = radio.micMeasurement(value) }
+    }
     .onAppear { radio.prepareComparison() }
     .onDisappear { radio.endComparison() }
   }

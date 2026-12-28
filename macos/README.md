@@ -1,10 +1,14 @@
 # Conduit for macOS
 
-Version 0.99.0 for Apple silicon. Clone the whole repository. The Mac-specific Java sources are in src. The build uses shared native code, Windows map data and the iOS app icon.
+Version 0.101.0 for Apple silicon. Clone the whole repository. The Mac-specific Java sources are in src. The build uses shared native code, Windows map data and the iOS app icon.
 
 ## Build locally
 
-On an Apple silicon Mac with Xcode command-line tools, CMake, an edition 2024 Rust toolchain, Python 3 and Eclipse Temurin JDK 27, run `cargo fetch --locked --manifest-path rust/mobile/Cargo.toml` and then `bash macos/build.sh` from the repository root. Set JAVA_HOME to the self-contained JDK. The build checks for dependencies on local Homebrew libraries and packages FlatLaf without its optional native helpers. Set CONDUIT_MODEL to an existing ggml-tiny.en.bin or let the script download and verify it. The script verifies dependencies against windows/build.ps1, runs offline tests and places the app path in macos/build/current. Only an ad hoc local signature is generated. Keep builds private pending licensing and release review.
+On an Apple silicon Mac with Xcode command-line tools, CMake, an edition 2024 Rust toolchain, Python 3 and Eclipse Temurin JDK 27, run `cargo fetch --locked --manifest-path rust/mobile/Cargo.toml` and then `bash macos/build.sh` from the repository root. Set JAVA_HOME to the self-contained JDK. The build checks for dependencies on local Homebrew libraries and packages FlatLaf without its optional native helpers. Set CONDUIT_MODEL to an existing ggml-tiny.en.bin or let the script download and verify it. The script verifies dependencies against windows/build.ps1, runs offline tests and places the app path in macos/build/current. Only an ad hoc local signature is generated. The signed beta is available in the Mac downloads channel on Discord.
+
+## Microphone check
+
+During setup, hold Space and speak normally for five seconds. Release to set the gain across all modes using the saved EQ. Choose Next to skip. To experiment later, disconnect and open Settings → Audio tests → Offline audio test. Compare the same recording across modes before saving EQ or applying the recommended gain.
 
 ## First use
 

@@ -170,6 +170,8 @@ struct Desk: View {
   @State private var input = ""
   @State private var name = ""
   @State private var previewVoice = false
+  @State private var calibrateOnSave = true
+  @State private var startCalibration = false
   @State private var privacyOpen = false
   @State private var showingCredits = false
   @State private var settingsQuery = ""
@@ -290,7 +292,10 @@ struct Desk: View {
       } message: {
         Text("Your contacts are unchanged. Try another folder.")
       }
-      .sheet(item: Binding<Panel?>(get: { panel == .tune ? nil : panel }, set: { if panel != .tune { panel = $0 } })) { p in
+      .sheet(item: Binding<Panel?>(get: { panel == .tune ? nil : panel }, set: { if panel != .tune { panel = $0 } }), onDismiss: {
+        if startCalibration { previewVoice = true }
+        calibrateOnSave = true
+      }) { p in
         form(p).safeAreaInset(edge: .bottom) {
           if radio.browsingWithTID { transmitBanner }
         }
@@ -308,9 +313,9 @@ struct Desk: View {
           NetworkSettings(n, radio: radio)
         }
       }
-      .sheet(isPresented: $previewVoice) {
+      .sheet(isPresented: $previewVoice, onDismiss: { startCalibration = false }) {
         NavigationStack {
-          OfflineVoiceTest(radio: radio).toolbar {
+          OfflineVoiceTest(radio: radio, calibrating: startCalibration).toolbar {
             ToolbarItem(placement: .confirmationAction) { Button("Done") { previewVoice = false } }
           }
         }
@@ -1308,6 +1313,9 @@ struct Desk: View {
             }
           }
         } label: { RadioRow("Audio device", outputRoute.label) }
+        NavigationLink { OfflineVoiceTest(radio: radio) } label: {
+          RadioRow("Transmit EQ and mic test", "Record once, adjust three bands and compare modes offline")
+        }.disabled(radio.connected || radio.pending || radio.held || radio.playing || radio.archive.playing != nil)
         NavigationLink { TransmitLevels() } label: { RadioRow("Transmit gain", "Adjust how loud you sound in each mode") }
         NavigationLink {
           options("Talk permit tone") {
@@ -1631,6 +1639,13 @@ struct Desk: View {
                 forKey: "nx." + value.uppercased().trimmingCharacters(in: .whitespaces)) ?? ""
           }
           .onChange(of: draft.radioID) { _, _ in refreshDraftLogin() }
+          if !welcomed && p == .setup {
+            Section {
+              Toggle("Set mic level after saving", isOn: $calibrateOnSave)
+            } footer: {
+              Text("Speak for five seconds offline to set all modes near −15 dBFS. Skip to keep the default −12 dB gain. You can also do this later in Audio tests.")
+            }
+          }
         } else if p == .add {
           Picker("Network", selection: $network) {
             ForEach(RadioNetwork.allCases) { n in Text(n.label).tag(n) }
@@ -1847,6 +1862,7 @@ struct Desk: View {
       prefs.set(draft.radioID, forKey: "radioID")
       prefs.set(draft.dmrHost, forKey: "host")
       if !welcomed && draft.radioID.isEmpty { choose(Favorite.defaults[2]) }
+      startCalibration = !welcomed && calibrateOnSave && p == .setup
       welcomed = true
     case .add, .tune:
       if network == .bmDirect {

@@ -4,10 +4,17 @@ $cmake='C:/Program Files/Microsoft Visual Studio/2022/Community/Common7/IDE/Comm
 $env:PATH="$env:LLVM_MINGW/bin;$cmake/CMake/bin;$cmake/Ninja;$env:PATH"
 $target='x86_64-pc-windows-gnu'
 $voice=@('--locked','--offline','--release','--manifest-path','../rust/mobile/Cargo.toml','--target',$target,'--target-dir','build/rust')
-cargo test @voice --lib --config 'target.x86_64-pc-windows-gnu.rustflags=["-C","link-self-contained=yes"]'
+$root=(Resolve-Path ..).Path
+$oldFlags=$env:CARGO_ENCODED_RUSTFLAGS
+try {
+$mapFlags=@("--remap-path-prefix=$root=.","--remap-path-prefix=$($root.Replace('\','/'))=.")
+$env:CARGO_ENCODED_RUSTFLAGS=($mapFlags+@('-C','link-self-contained=yes')) -join [char]31
+cargo test @voice --lib
 if($LASTEXITCODE){throw 'Rust voice tests failed'}
+$env:CARGO_ENCODED_RUSTFLAGS=$mapFlags -join [char]31
 cargo build @voice
 if($LASTEXITCODE){throw 'Rust voice archive failed'}
+} finally { $env:CARGO_ENCODED_RUSTFLAGS=$oldFlags }
 $archive=(Resolve-Path "build/rust/$target/release/libconduit_mobile_voice.a").Path.Replace('\','/')
 cmake -G Ninja -S . -B build/native-rust "-DCONDUIT_VOICE_ARCHIVE=$archive" -DCONDUIT_FAST_SPEECH_ONLY=OFF -DCMAKE_BUILD_TYPE=Release -DCMAKE_C_COMPILER=clang -DCMAKE_CXX_COMPILER=clang++
 if($LASTEXITCODE){throw "Configure failed"}

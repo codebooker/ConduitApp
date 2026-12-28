@@ -54,8 +54,11 @@ final class TransmitGain extends JPanel {
         public void close(){swap(previous);}
     }
     static short[] preview(short[] raw,Mode mode,int db){
+        return preview(raw,mode,db,0);
+    }
+    static short[] preview(short[] raw,Mode mode,int db,int profile){
         if(raw.length==0)return raw;
-        try(var trim=new Trim(db)){return PcmFilter.preview(raw,mode.preview,()->true);}
+        try(var trim=new PcmFilter.Trim(db,profile)){return PcmFilter.preview(raw,mode.preview,()->true);}
     }
 
     final Conduit app;

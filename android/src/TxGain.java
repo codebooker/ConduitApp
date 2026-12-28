@@ -32,10 +32,10 @@ enum TxGain {
         }
     }
     String key(){return "txGainDb."+name();}
-    static boolean valid(int db){return db>=-12&&db<=6&&db%3==0;}
+    static boolean valid(int db){return db>=-24&&db<=6&&db%3==0;}
     int read(Context app){
-        int db=app.getSharedPreferences("audio",0).getInt(key(),0);
-        return valid(db)?db:0;
+        int db=app.getSharedPreferences("audio",0).getInt(key(),-12);
+        return valid(db)?db:-12;
     }
     void save(Context app,int db){
         if(!valid(db))throw new IllegalArgumentException();

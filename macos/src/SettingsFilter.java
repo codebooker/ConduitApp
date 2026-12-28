@@ -29,7 +29,7 @@ final class SettingsFilter {
             case "Caller information":return "directory callsign caller names dmr nxdn p25 pi star first names d star ysf fusion m17";
             case "Radio meter":return "audio level rx stats packet loss gaps underruns dbfs";
             case "Caller compass":return "caller globe gps location map grid locator bearing distance direction every transmission";
-            case "Sound":return "audio microphone usb mic gain speaker headset headphones bluetooth volume automatic leveling too quiet playback transmit gain boost talk permit tone beep chirp";
+            case "Sound":return "audio equalizer eq calibration microphone usb mic gain speaker headset headphones bluetooth volume automatic leveling too quiet playback transmit gain boost talk permit tone beep chirp";
             case "Push to talk":return "ptt receive only listen only rx lock transmit limit timer button bluetooth ble tid mic tidmic aina space keyboard shortcut hotkey";
             case "Radio notifications":return "alerts background lock screen notification";
             case "Recording & transcripts":return "recordings transcription whisper audio files";

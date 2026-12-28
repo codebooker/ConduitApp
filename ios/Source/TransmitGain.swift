@@ -50,13 +50,13 @@ enum TransmitGain: String, CaseIterable {
 
   static func apply(_ samples: [Int16], scale: Float) -> [Int16] {
     guard scale != 1 else { return samples }
-    return samples.map {
-      let amplified = Float($0) * scale
-      // Leave quiet speech linear. Round off boosted peaks before full scale.
-      if abs(amplified) <= 23000 { return Int16(amplified.rounded()) }
-      let magnitude = 23000 + 9500 * tanh((abs(amplified) - 23000) / 9500)
-      return Int16(amplified < 0 ? -magnitude : magnitude)
-    }
+    return samples.map { rounded(Float($0) * scale) }
+  }
+  static func rounded(_ amplified: Float) -> Int16 {
+    // Leave quiet speech linear. Round off boosted peaks before full scale.
+    if abs(amplified) <= 23000 { return Int16(amplified.rounded()) }
+    let magnitude = 23000 + 9500 * tanh((abs(amplified) - 23000) / 9500)
+    return Int16(amplified < 0 ? -magnitude : magnitude)
   }
 }
 
@@ -120,3 +120,91 @@ struct TransmitPeaks {
     }
   }
 #endif
+
+// Mono 8 kHz. One filter bank per press, with the same state across 20 ms
+// boundaries for live encoding and for every offline codec preview.
+struct VoiceEQ: Equatable, Sendable {
+  var bass = 0, mid = 0, high = 0
+  static func load(_ prefs: UserDefaults = .standard) -> Self {
+    guard let a = prefs.array(forKey: "speechEQ") as? [Int], a.count == 3,
+          a.allSatisfy({ (-6...6).contains($0) }) else { return Self() }
+    return Self(bass: a[0], mid: a[1], high: a[2])
+  }
+  func save(_ prefs: UserDefaults = .standard) {
+    prefs.set([bass, mid, high], forKey: "speechEQ")
+  }
+}
+
+struct VoiceChain {
+  private struct Band {
+    let b0, b1, b2, a2: Double
+    var z1 = 0.0, z2 = 0.0
+    init(_ hz: Double, _ db: Int) {
+      let w = Double.pi * hz / 4000
+      let a = pow(10.0, Double(db) / 40), alpha = sin(w) / 1.6
+      let d = 1 + alpha / a
+      b0 = (1 + alpha * a) / d
+      b1 = -2 * cos(w) / d
+      b2 = (1 - alpha * a) / d
+      a2 = (1 - alpha / a) / d
+    }
+    mutating func process(_ x: Double) -> Double {
+      let y = b0 * x + z1
+      z1 = b1 * (x - y) + z2
+      z2 = b2 * x - a2 * y
+      return y
+    }
+  }
+  private var bands: [Band] = []
+  private var reduction: Float = 1
+  static let ceiling: Float = 5827 // floor(32768 * 10^(-15/20))
+  let protect: Bool
+  init(_ eq: VoiceEQ = VoiceEQ(), protect: Bool = false) {
+    self.protect = protect
+    if eq.bass != 0 { bands.append(Band(300, eq.bass)) }
+    if eq.mid != 0 { bands.append(Band(1100, eq.mid)) }
+    if eq.high != 0 { bands.append(Band(2600, eq.high)) }
+  }
+  private mutating func shape(_ sample: Int16) -> Float {
+    var y = Double(sample)
+    for i in bands.indices { y = bands[i].process(y) }
+    return Float(y)
+  }
+  mutating func apply(_ samples: [Int16], scale: Float) -> [Int16] {
+    if bands.isEmpty && !protect { return TransmitGain.apply(samples, scale: scale) }
+    // Smoothly release attenuation after an unusually loud syllable. No lookahead.
+    return samples.map { sample in
+      var y = shape(sample) * scale
+      if protect {
+        reduction = min(reduction + (1 - reduction) * 0.0008, Self.ceiling / max(1, abs(y)))
+        y *= reduction
+      }
+      return TransmitGain.rounded(y)
+    }
+  }
+
+  enum Result: Equatable {
+    case clipped, tooShort, tooQuiet, tooLoud
+    case level(Int, Float)
+  }
+  static func measure(_ pcm: [Int16], input: Float, eq: VoiceEQ) -> Result {
+    guard input.isFinite, input < 0.9999 else { return .clipped }
+    guard pcm.count >= 16000 else { return .tooShort }
+    var shape = VoiceChain(eq), peak: Float = 0, energy: Float = 0, active = 0
+    for (index, sample) in pcm.enumerated() {
+      peak = max(peak, abs(shape.shape(sample)))
+      energy += Float(sample) * Float(sample)
+      if index % 160 == 159 {
+        if energy > 160 * 650 * 650 { active += 1 }
+        energy = 0
+      }
+    }
+    guard active >= 40, peak >= 4600, input > 0.01 else { return .tooQuiet }
+    // Pick the loudest available step which stays under the target.
+    for db in TransmitGain.steps.reversed() where db <= 0 {
+      let value = peak * TransmitGain.scale(db)
+      if value <= ceiling { return .level(db, value / 32768) }
+    }
+    return .tooLoud
+  }
+}

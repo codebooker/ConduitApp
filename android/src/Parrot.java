@@ -316,7 +316,7 @@ final class Parrot {
             }));
             try{
                 int sent;
-                try(PcmFilter.Trim trim=new PcmFilter.Trim(TxGain.live(connection).read(route.app))){
+                try(PcmFilter.Trim trim=MicSetup.live(route.app,TxGain.live(connection))){
                     sent=transmit(connection,g,max,route,writer,timing,gate);
                 }
                 if(!gate.expired())post(g,()->{if(!yieldOpening(connection))finish(connection,started,sent,max);});

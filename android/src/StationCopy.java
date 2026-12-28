@@ -19,7 +19,7 @@ final class StationCopy {
     final EnumMap<TxGain,Integer> gains=new EnumMap<>(TxGain.class);
     void captureGain(Main m){
         speaker=Speaker.DB[m.boost];
-        for(TxGain mode:TxGain.values())gains.put(mode,mode.read(m));
+        for(TxGain mode:TxGain.values())gains.put(mode,Math.max(-12,mode.read(m)));
     }
     private int boostIndex()throws IOException{
         for(int i=0;i<Speaker.DB.length;i++)if(Speaker.DB[i]==speaker)return i;

@@ -320,6 +320,13 @@ final class StartupGuide extends Dialog {
         }
         if(prefs.getBoolean("bearing",false))text("Caller compass on  ·  "+(m.localInfo.autoGrid()?"Device grid":m.localInfo.origin()),false);
         text(m.allowed()?"Choose a favorite on Home and tap Connect when ready.":"On Home, tap Allow microphone to enable voice. Choose a favorite and tap Connect when ready.",false);
-        forward("Go to Home",this::finishGuide);
+        if(!m.journal.companion()&&!m.audioStopped){
+            text("Set your mic level offline. Speak for five seconds at your usual distance. Conduit will set all transmit gains for peaks near −15 dBFS. Skip to keep existing levels or the −12 dB default.",false);
+            add(button("Skip mic test and go to Home",false,this::finishGuide));
+            forward("Test mic and set gain",()->{
+                finishGuide();m.enterAudioTest(true);
+                if(!m.allowed())m.askMic();
+            });
+        }else forward("Go to Home",this::finishGuide);
     }
 }

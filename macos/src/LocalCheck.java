@@ -15,6 +15,7 @@ final class LocalCheck {
         if(busy||desk.ui.session!=null)return;
         desk.ui.replayAudio.stop();audio=null;busy=recording=true;
         var mode=desk.ui.transmitGain.current();int db=desk.ui.transmitGain.gain();
+        int profile=MicCalibration.profile(desk.ui.prefs,db);
         String level=mode.title+"  ·  "+TransmitGain.labelDb(db);
         desk.ui.status("Local mic test  ·  "+level);
         Thread.ofPlatform().daemon().start(()->{
@@ -30,7 +31,10 @@ final class LocalCheck {
                 mic.stop();
                 short[] raw=new short[bytes.size()/2];
                 ByteBuffer.wrap(bytes.toByteArray()).order(ByteOrder.LITTLE_ENDIAN).asShortBuffer().get(raw);
-                short[] processed=TransmitGain.preview(raw,mode,db);
+                short[] processed;
+                try(var trim=new PcmFilter.Trim(db,profile)){
+                    processed=raw.length==0?raw:PcmFilter.preview(raw,mode.preview,()->true);
+                }
                 int peak=0;
                 for(short sample:processed)peak=Math.max(peak,Math.abs((int)sample));
                 String summary=level+"  ·  Peak "+RadioSignal.display(peak);

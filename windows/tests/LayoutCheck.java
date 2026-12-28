@@ -641,7 +641,7 @@ public class LayoutCheck {
         a.desk.showPage(3);a.desk.settings.select("Settings");
         for(var c:a.desk.settings.groups.getComponents()){var b=(JButton)c;b.doClick(0);capture("index-"+b.getText(),true);}
         a.setupOpen=true;
-        for(int i=1;i<=3;i++){a.desk.settings.advance();capture("guided-"+i,true);}
+        for(int i=1;i<=4;i++){a.desk.settings.advance();capture("guided-"+i,true);}
         a.desk.settings.endGuide();
         pttChoices(0);
         for(int scale=1;scale<=2;scale++){
@@ -660,7 +660,7 @@ public class LayoutCheck {
             for(var label:new JLabel[]{a.audioTests.state,a.audioTests.detail,a.audioTests.duration})
                 assert label.getHeight()>=label.getPreferredSize().height:label.getText()+" "+label.getSize();
             guide.back.doClick(0);assert guide.stage==2;guide.previous.doClick(0);assert guide.stage==1;
-            guide.advance();guide.advance();capture("ptt-guide-"+scale,false);guide.endGuide();
+            guide.advance();guide.advance();capture("mic-guide-"+scale,false);guide.advance();capture("ptt-guide-"+scale,false);guide.endGuide();
             for(String name:a.desk.settings.pages.keySet()){a.desk.settings.select(name);capture("scale"+scale+name,name.equals("Sound"));}
             guide.select("Bluetooth PTT");
             var picker=a.accessory.devices;

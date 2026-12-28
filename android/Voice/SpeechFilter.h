@@ -1,6 +1,7 @@
 #pragma once
 #include <algorithm>
 #include <cmath>
+#include "VoiceEQ.h"
 
 // One instance per microphone stream. The input is mono PCM16 at 16 kHz.
 // Frame length is fixed by the caller's protocol (20, 40, or 60 ms).
@@ -8,6 +9,9 @@ struct SpeechFilter {
     // The microphone worker sets this only for the lifetime of one PTT or preview.
     // Each new encoder snapshots it. Concurrent workers keep their own value.
     inline static thread_local double nextTrim=1;
+    inline static thread_local int nextProfile=0;
+    VoiceEQ eq{nextProfile};
+    double measuredPeak=0;
     const double trim=nextTrim;
     double fir[65]{},hist[65]{},hp=0,previous=0,gain=1;
     int pos=0;
@@ -54,7 +58,9 @@ struct SpeechFilter {
         const double step=(gain-start)/std::max(1,ramp);
         for(int j=0;j<count/2;j++){
             const double level=j<ramp?start+j*step:gain;
-            speech[j]=short(29000*tanh(trim*level*pcm[j]/29000));
+            double shaped=eq.process(trim*level*pcm[j]);
+            measuredPeak=std::max(measuredPeak,std::abs(shaped));
+            speech[j]=short(29000*tanh(shaped/29000));
         }
     }
 };

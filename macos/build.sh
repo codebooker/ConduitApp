@@ -59,7 +59,7 @@ cp ../android/Voice/codec2/COPYING "$app/Contents/Resources/licenses/Codec2-LGPL
 cp ../android/Voice/imbe/README.md "$app/Contents/Resources/licenses/P25.md"
 info="$app/Contents/Info.plist"
 plutil -replace LSMinimumSystemVersion -string 14.0 "$info"
-plutil -replace CFBundleVersion -string 99 "$info"
+plutil -replace CFBundleVersion -string 101 "$info"
 plutil -replace CFBundleShortVersionString -string "$(cat VERSION)" "$info"
 plutil -replace NSMicrophoneUsageDescription -string 'Use your microphone for push to talk and offline voice tests.' "$info"
 plutil -replace NSBluetoothAlwaysUsageDescription -string 'Connect a TID-MIC button for push to talk.' "$info"

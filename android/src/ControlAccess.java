@@ -2,6 +2,11 @@ package local.relay.voice;
 
 /** A menu cannot become a radio control when Android pauses the activity. */
 final class ControlAccess {
+    // Adding Stop below a held button moves the touch target out from under
+    // the finger. During a screen hold release is already the finish control.
+    static boolean showAudioAction(boolean mic,boolean test,boolean busy,boolean held,String source){
+        return !mic || (test && busy && !(held && "screen".equals(source)));
+    }
     // XP8800 Android 10 sends system MCX PTT edges without a hardware clock.
     // This exception is only for the protected MCX receiver, never local key events.
     static boolean xp8UntimedPtt(String maker,String model,String key,int scan,int device,long down,long event){

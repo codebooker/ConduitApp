@@ -1219,7 +1219,7 @@ final class Session implements Master.Listener {
             throw failure;
         }
         // SpeechFilter snapshots the current worker’s gain when the encoder is created.
-        try(var guard=guardFactory.call();var trim=new TransmitGain.Trim(db);var encoder=new Encoder(link)){
+        try(var guard=guardFactory.call();var trim=new PcmFilter.Trim(db,MicCalibration.profile(ui.prefs,db));var encoder=new Encoder(link)){
             if(!run.live())return;
             var mic=source.call();
             // EchoLink groups four 20 ms inputs into one GSM datagram. Keep

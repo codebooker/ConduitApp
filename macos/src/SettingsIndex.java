@@ -18,7 +18,7 @@ final class SettingsIndex extends JPanel {
     final JPanel browse=clear(new BorderLayout(16,0)),matches=clear(new GridLayout(0,1,0,6));
     final JScrollPane results=scroll(matches);
     final Map<String,JButton> choices=new LinkedHashMap<>();
-    final String[] steps={"","Station","Sound","Push to talk"};
+    final String[] steps={"","Station","Sound","Offline audio test","Push to talk"};
     final JButton previous=link("Back",this::previousStage);
     final JPanel wizard=clear(new BorderLayout(8,0));
     final JLabel step=label("",14,MINT);
@@ -76,7 +76,7 @@ final class SettingsIndex extends JPanel {
         row("Caller compass","Grids, globe, direction and distance",desk.face::configure);
         row("Grid lookup services","HamDB, QRZ and HamQTH",()->GridServices.configure(ui));
         row("Radio companion","Silent receive, no network PTT",()->select("Caller information"));
-        row("Sound","Input, output, voice leveling and transmit gain",()->select("Sound"));
+        row("Sound","Mic, playback, transmit gain and EQ",()->select("Sound"));
         row("Push to talk","Listen only, keyboard, Bluetooth and timer",()->select("Push to talk"));
         row("Radio notifications","Menu bar status and connection alerts",this::notifications);
         group("Logbook");
@@ -136,11 +136,13 @@ final class SettingsIndex extends JPanel {
         if(current==ui.accessory&&pages.get(name)!=current)ui.accessory.leavePicker();
         var next=Objects.requireNonNull(pages.get(name));
         if(current!=next&&(current==ui.accessory||current==ui.audioTests||next==ui.accessory||next==ui.audioTests))ui.testPageChanged();
+        if(current==ui.audioTests&&next!=current)ui.audioTests.endCalibration();
         current=next;title.setText(name);cards.show(body,name);updateNavigation();
         if(current==ui.audioTests||current==ui.accessory)ui.release();
         if(current==ui.audioTests)ui.audioTests.enter();else ui.audioTests.stop();
         if(current==index&&lastResult!=null&&lastResult.getParent()==matches)lastResult.requestFocusInWindow();
-        else if(current!=index)(back.isVisible()?back:next).requestFocusInWindow();
+        else if(current!=index && (current!=ui.audioTests || !ui.audioTests.record.isEnabled()))
+            (back.isVisible()?back:next).requestFocusInWindow();
     }
     JPanel rows;
     void group(String name){
@@ -243,7 +245,7 @@ final class SettingsIndex extends JPanel {
     }
     JComponent tests(){
         var panel=new JPanel(new GridLayout(0,1,6,8));panel.setBorder(BorderFactory.createEmptyBorder(14,16,14,16));
-        panel.add(button("Offline audio test  ·  12 versions",()->select("Offline audio test")));
+        panel.add(button("Offline audio test  ·  EQ and mic level",()->select("Offline audio test")));
         panel.add(button("Last PTT timing and receive diagnostics",desk::statistics));
         panel.add(button("Private echo  ·  BrandMeister Parrot",()->{
             if(ui.session!=null){ui.error(new IllegalStateException("Disconnect first."));return;}
@@ -264,7 +266,7 @@ final class SettingsIndex extends JPanel {
             {"Caller names and grids","Caller information","RadioID is optional. Click a caller to review their number, set a preferred name or enter a grid. Set My grid in Caller compass for bearing and distance. On the globe, open Layers to show the live caller independently of the radio panel. Enable online grid lookup there for missing locations. Conduit tries HamDB, QRZ and HamQTH in order. Use Test QRZ XML to check directory access. Click a caller to save an approximate grid locally. Globe → Stations can look up missing pins."},
             {"TID-MIC buttons and sound","Bluetooth PTT","Pair and test the PTT button here. In Sound choose the microphone and speaker separately. A working button does not select an audio route."},
             {"Transmit timer and keyboard","Push to talk","Disconnect to change Listen only. On Home, focus the talk button or click the hint above it, then hold Space. Space on another control operates that control. The one-minute warning is a reminder. New profiles stop at 180 seconds. Control + Option + Space is optional."},
-            {"Offline tests and private echo","Audio tests","Focus the record button and hold Space for up to 15 seconds offline. Changing codecs restarts the same sample. Choose private BrandMeister Parrot for echo. Public TG 9990 is a different destination."},
+            {"Offline tests and private echo","Audio tests","Hold Space on Record and speak normally for five seconds. Preview EQ, then apply the suggested gain for peaks near −15 dBFS. Changing codecs restarts the same sample. Choose private BrandMeister Parrot for echo. Public TG 9990 is a different destination."},
             {"QRZ and WRL","Logbooks","QRZ Send on Log caller only applies to new manual Home logs. Select a WRL logbook and review past contacts before syncing. Internet contacts use a placeholder band."},
             {"Device transfer","Settings","Open Tools → Device sync. Disconnect both radios and use the same private LAN. Scan the Mac with your phone in either direction. Compare six digits. Receiving a BrandMeister password and sharing logbook keys are optional."},
             {"Recording and transcription","Recording & transcripts","Record only where permitted. Received clips are limited to three minutes. Double-click a history row for caller options. Speech recognition runs locally."},
@@ -291,16 +293,18 @@ final class SettingsIndex extends JPanel {
         ui.station.connect.setVisible(stage==0);ui.audioTests.returnLink.setVisible(stage==0);
     }
     void endGuide(){
+        ui.audioTests.endCalibration();
         stage=0;ui.setupOpen=false;wizard.setVisible(false);updateNavigation();
 
     }
     void previousStage(){if(stage>1){stage-=2;advance();}}
     void advance(){
-        if(stage==3){ui.station.save();endGuide();desk.showPage(0);ui.status("Setup saved · Review your destination");return;}
+        if(stage==4){ui.station.save();endGuide();desk.showPage(0);ui.status("Setup saved · Review your destination");return;}
         stage++;wizard.setVisible(true);
+        if(stage==3)ui.audioTests.beginCalibration();
         select(steps[stage]);
-        step.setText(new String[]{"","1 of 3 · Station","2 of 3 · Sound","3 of 3 · Transmit access"}[stage]);
-        next.setText(stage==3?"Finish":"Next");
+        step.setText(new String[]{"","1 of 4 · Station","2 of 4 · Sound","3 of 4 · Set mic gain offline or skip","4 of 4 · Transmit access"}[stage]);
+        next.setText(stage==4?"Finish":"Next");
     }
     boolean offerGuide(){
         // Old builds wrote guided for both cancellation and skip. Leave a Home shortcut.

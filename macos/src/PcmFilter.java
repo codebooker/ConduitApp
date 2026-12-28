@@ -7,14 +7,19 @@ import java.util.function.BooleanSupplier;
 final class PcmFilter implements AutoCloseable {
     static{System.loadLibrary("relay");}
     private static native double swapTrim(double value);
+    private static native int swapProfile(int profile);
+    private static native double peak(long handle);
     // Use only on the synchronous encoding worker. Restore on cancel and exceptions.
     static final class Trim implements AutoCloseable {
         private final double previous;
-        Trim(int db){
-            if(db< -12||db>6||db%3!=0)throw new IllegalArgumentException();
+        private final int oldProfile;
+        Trim(int db){this(db,0);}
+        Trim(int db,int profile){
+            if(db< -24||db>6||db%3!=0)throw new IllegalArgumentException();
+            oldProfile=swapProfile(profile);
             previous=swapTrim(Math.pow(10,db/20.0));
         }
-        public void close(){swapTrim(previous);}
+        public void close(){swapProfile(oldProfile);swapTrim(previous);}
     }
     private static native long create();
     private static native void destroy(long handle);
@@ -23,6 +28,9 @@ final class PcmFilter implements AutoCloseable {
     // Run under the same Trim as the selected encoder. Include the FIR tail
     // without playing an entire extra packet of silence.
     static short[] preview(short[] raw,int choice,BooleanSupplier current){
+        return preview(raw,choice,current,null);
+    }
+    static short[] preview(short[] raw,int choice,BooleanSupplier current,double[] peakOut){
         if(raw==null||raw.length==0||raw.length>320000||choice<1||choice>11)
             throw new IllegalArgumentException();
         int block=choice==3?960:choice==4||choice==5?640:320;
@@ -35,6 +43,7 @@ final class PcmFilter implements AutoCloseable {
                 if(pcm==null||pcm.length!=block/2)throw new IllegalStateException("Microphone filter failed");
                 System.arraycopy(pcm,0,output,pos,Math.min(pcm.length,output.length-pos));
             }
+            if(peakOut!=null)peakOut[0]=Math.max(peakOut[0],peak(filter.handle));
         }
         return output;
     }

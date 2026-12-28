@@ -302,6 +302,7 @@ final class Console: ObservableObject {
     captureEngine = nil
     capturing = false
   }
+  private var micChain = VoiceChain()
   private var transmitScale: Float = 1
   private var currentPeaks: TransmitPeaks?
   @Published private(set) var lastPeaks: TransmitPeaks?
@@ -436,6 +437,20 @@ final class Console: ObservableObject {
             for choice in VoiceComparison.allCases where choice.mode != nil {
               precondition(choice.pair(comparisonPCM, db: db)?.filtered == expected, choice.rawValue)
             }
+          }
+          let phrase = comparisonPCM + comparisonPCM
+          let eq = VoiceEQ(bass: -3, mid: 2, high: 4)
+          guard case let .level(db, _) = VoiceChain.measure(phrase, input: 0.45, eq: eq) else {
+            preconditionFailure("Calibration rejected sample")
+          }
+          var chain = VoiceChain(eq, protect: true)
+          let expected = stride(from: 0, to: phrase.count, by: 160).flatMap { offset in
+            chain.apply(Array(phrase[offset..<offset+160]), scale: TransmitGain.scale(db))
+          }
+          precondition(expected.allSatisfy { abs(Float($0)) <= VoiceChain.ceiling })
+          for choice in VoiceComparison.allCases where choice.mode != nil {
+            let pair = choice.pair(phrase, db: db, eq: eq, protect: true)
+            precondition(pair?.filtered == expected.map { Float($0) / 32768 }, choice.rawValue)
           }
           let dmrReference = VoiceComparison.dmr.render(comparisonPCM, db: -12)!
           for choice in VoiceComparison.allCases where choice.mode != nil {
@@ -645,6 +660,7 @@ final class Console: ObservableObject {
   }
   private var comparisonOpen = false
   private var comparisonPCM = [Int16]()
+  private var filteredMode: TransmitGain?
   private var filteredReference: String?
   private var comparisonTask: Task<Void, Never>?
   @Published private(set) var comparison: VoiceComparison?
@@ -2214,6 +2230,7 @@ final class Console: ObservableObject {
     comparisonTask = nil
     comparison = nil
     comparisonPCM = []
+    filteredMode = nil
     filteredReference = nil
     if originalPlayer.engine != nil { originalPlayer.stop() }
     original = []
@@ -2221,23 +2238,37 @@ final class Console: ObservableObject {
     processed = []
     recordedMode = nil
   }
-  func compare(_ choice: VoiceComparison, lighter: Bool? = nil) {
+  func micMeasurement(_ eq: VoiceEQ) -> VoiceChain.Result {
+    VoiceChain.measure(comparisonPCM, input: lastPeaks?.input ?? 0, eq: eq)
+  }
+
+  func compare(_ choice: VoiceComparison, lighter: Bool? = nil, eq: VoiceEQ = .load(),
+               trialGain: Int? = nil) {
     guard ready, foreground, !connected, !pending, !held, link == nil,
           recordedMode != nil, !comparisonPCM.isEmpty else { return }
     guard let mode = choice.mode else {
+      if choice == .filtered {
+        let target = filteredMode ?? TransmitGain.mode(station)
+        let db = trialGain ?? target.db
+        let protect = trialGain != nil || (UserDefaults.standard.object(forKey: "calibratedGain") as? Int) == db
+        var chain = VoiceChain(eq, protect: protect)
+        filtered = chain.apply(comparisonPCM, scale: TransmitGain.scale(db)).map { Float($0) / 32768 }
+        filteredReference = target.rawValue + " · " + String(db) + " dB gain"
+      }
       replay(choice == .original ? .original : .filtered)
       return
     }
     comparisonTask?.cancel()
     serial += 1
-    let s = serial, g = generation, pcm = comparisonPCM, db = mode.db
+    let s = serial, g = generation, pcm = comparisonPCM, db = trialGain ?? mode.db
+    let protect = trialGain != nil || (UserDefaults.standard.object(forKey: "calibratedGain") as? Int) == db
     stopOutput()
     originalPlayer.stop()
     playing = true
     comparison = choice
     note = "Preparing " + choice.rawValue + "…"
     comparisonTask = Task.detached(priority: .userInitiated) { [weak self] in
-      let audio = choice.pair(pcm, db: db, lighter: lighter)
+      let audio = choice.pair(pcm, db: db, lighter: lighter, eq: eq, protect: protect)
       if Task.isCancelled { return }
       await MainActor.run { [weak self] in
         guard let self, self.serial == s, self.generation == g, self.ready,
@@ -2251,6 +2282,7 @@ final class Console: ObservableObject {
         }
         self.note = choice.rawValue + " · " + String(db) + " dB gain"
         self.filtered = audio.filtered
+        self.filteredMode = mode
         self.filteredReference = self.note
         self.playComparison(audio.decoded, raw: false)
       }
@@ -2696,6 +2728,7 @@ final class Console: ObservableObject {
     if synthetic {
       owner = watch ? .watch : .screen
       processor = Speech(rate: 8000)
+      micChain = VoiceChain()
       transmitScale = TransmitGain.scale(TransmitGain.mode(station).db)
       meter.reset()
       talkClock = TalkClock(online: true, echo: true)
@@ -2811,6 +2844,7 @@ final class Console: ObservableObject {
       cleanup: UserDefaults.standard.object(forKey: "micCleanup") as? Bool ?? false)
     let mode = TransmitGain.mode(station)
     let gain = mode.db
+    micChain = VoiceChain(.load(), protect: UserDefaults.standard.object(forKey: "calibratedGain") as? Int == gain)
     transmitScale = TransmitGain.scale(gain)
     currentPeaks = TransmitPeaks(mode: mode, gain: gain, online: connected)
     meter.reset()
@@ -2942,7 +2976,7 @@ final class Console: ObservableObject {
       }
       comparisonPCM += normalized
     }
-    let pcm = TransmitGain.apply(normalized, scale: transmitScale)
+    let pcm = micChain.apply(normalized, scale: transmitScale)
     let peak = pcm.reduce(Float(0)) { max($0, abs(Float($1)) / 32768) }
     currentPeaks?.observeOutput(peak)
     if !connected { filtered.append(contentsOf: pcm.map { Float($0) / 32768 }) }

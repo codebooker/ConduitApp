@@ -27,7 +27,7 @@ struct AudioTests: View {
         NavigationLink("Offline voice test") { OfflineVoiceTest(radio: radio) }.disabled(busy)
       } footer: {
         Text(busy ? "Stop playback or disconnect before starting a test." :
-          "Record once and compare every mode without changing favorites.")
+          "Record once to set transmit gain, adjust EQ and compare modes.")
       }
       if let peaks = radio.lastPeaks {
         Section {

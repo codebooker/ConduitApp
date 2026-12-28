@@ -381,7 +381,7 @@ public class ParityAuditTest {
         wizard.start();try{settings.guide();}finally{wizard.stop();}
         if(error[0]!=null)throw new AssertionError(error[0]);
         assert step[0]==3&&a.station.listen.isSelected()&&a.contacts.globe.home.getText().equals("FN20");
-        for(String page:List.of("Station","Sound","Push to talk")){
+        for(String page:List.of("Station","Sound","Offline audio test","Push to talk")){
             assert settings.title.getText().equals(page)&&a.setupOpen;
             settings.next.doClick(0);
         }

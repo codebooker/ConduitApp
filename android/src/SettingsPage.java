@@ -469,6 +469,7 @@ final class SettingsPage extends TabPage {
             if(!m.phone&&m.handsetIssue!=HandsetIssue.OTHER_MODE)row("Kodiak setup","Programming and Bluetooth pairing",()->{
                 dismiss();RadioPages.open(m,RadioPages.KODIAK);
             });
+            row("Transmit EQ and mic test","Record once, adjust three bands and compare modes",()->offline(()->m.enterAudioTest()));
             row("Transmit gain","Adjust how loud you sound in each mode",()->open(TX_LEVELS));
             if(!m.phone)note("Motorola starts at half volume or lower. Use the handset rocker to adjust it.");
             audioChoices();
@@ -526,11 +527,11 @@ final class SettingsPage extends TabPage {
             break;
         case TX_GAIN:
             section(txMode.title);
-            note("Too loud? Try −3 dB first. Positive gain can distort loud speech. Applies to both microphones.");
+            note("Default −12 dB. The offline test targets −15 dBFS after gain. The live meter shows mic input. Positive gain can distort loud speech. Applies to both microphones.");
             int selectedDb=txMode.read(m);
-            for(int db=-12;db<=6;db+=3){
+            for(int db=-24;db<=6;db+=3){
                 final int value=db;
-                choice(TxGain.label(db),db==0?"Default":db<0?"Quieter":"Louder",db==selectedDb,()->{
+                choice(TxGain.label(db),db==-12?"Default":db<0?"Quieter":"Louder",db==selectedDb,()->{
                     txMode.save(m,value);open(TX_LEVELS);
                 });
             }
@@ -711,7 +712,7 @@ final class SettingsPage extends TabPage {
             section("On this device");
             if(j.companion()){note("Turn off Radio companion in Settings to test audio.");break;}
             row("Offline audio test","Compare modes using one recording",()->offline(()->{
-                if(!m.ready){j.toast("Start audio in Settings → Sound first");return;}
+                if(m.audioStopped){j.toast("Start audio in Settings → Sound first");return;}
                 m.enterAudioTest();
             }));
             note("Nothing is transmitted. Original plays the mic input. Tap a mode, then Filtered to hear what went into its encoder at the same transmit gain. Compare DMR, D-STAR, YSF DN, P25, both M17 rates, AllStarLink, IAX and EchoLink. Each uses its transmit gain from Sound. AllStarLink and IAX preview use µ-law.");

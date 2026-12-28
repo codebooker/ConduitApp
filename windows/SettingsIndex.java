@@ -25,6 +25,7 @@ final class SettingsIndex extends JPanel {
     final JLabel accessHint=new JLabel();
     final JButton logBand=button("Default band",()->select("Logbooks"));
     int stage;
+    boolean calibrationDone;
     final JLabel title=label("Settings",20,WHITE);
     final JButton back=link("‹  Settings",this::goBack);
     final Map<Component,Font> fonts=new WeakHashMap<>();
@@ -78,7 +79,7 @@ final class SettingsIndex extends JPanel {
         row("Grid lookup services","HamDB, QRZ and HamQTH",()->GridServices.configure(ui));
         row("Radio companion","Silent receive, no network PTT",()->select("Caller information"));
         row("Sound","Input, output, voice leveling and transmit gain",()->select("Sound"));
-        row("Offline audio test","Record locally and compare codecs",()->select("Offline audio test"));
+        row("Offline audio test","Mic calibration, transmit EQ and codec previews",()->select("Offline audio test"));
         row("Bluetooth / USB PTT","Hardware buttons and switches",()->select("Bluetooth PTT"));
         row("Push to talk","Listen only, keyboard, Bluetooth and timer",()->select("Push to talk"));
         row("Time and temperature","Local clock, UTC and weather units",this::timeSettings);
@@ -145,6 +146,7 @@ final class SettingsIndex extends JPanel {
         if(stage>0&&name.equals("Settings"))endGuide();
         var next=Objects.requireNonNull(pages.get(name));
         if(next!=current&&(next==ui.accessory||name.equals("Sound")))ui.inspectAudio();
+        if(current==ui.audioTests&&next!=current)ui.audioTests.endCalibration();
         if(current==ui.accessory&&next!=current)ui.accessory.leaveSetup();
         current=next;title.setText(name);cards.show(body,name);
         if(desk.settings!=null)desk.syncTestPage();
@@ -174,7 +176,7 @@ final class SettingsIndex extends JPanel {
             case "Push to talk"->"ptt receive only rx lock transmit limit shortcut hotkey space";
             case "Bluetooth / USB PTT"->"ble poc tid-mic tidmic aina hid controller switch";
             case "Interface size"->"bigger text size font zoom scale accessibility";
-            case "Offline audio test"->"radio check microphone mic playback";
+            case "Offline audio test"->"radio check microphone mic playback equalizer eq calibration calibrate transmit gain frequency bass treble";
             case "World Radio League Logbook"->"wrl";
             default->"";
         };
@@ -284,7 +286,7 @@ final class SettingsIndex extends JPanel {
     }
     JComponent tests(){
         var panel=new JPanel(new GridLayout(0,1,6,8));panel.setBorder(BorderFactory.createEmptyBorder(14,16,14,16));
-        panel.add(button("Offline audio test  ·  12 versions",()->select("Offline audio test")));
+        panel.add(button("Offline audio test  ·  EQ and mic level",()->select("Offline audio test")));
         panel.add(button("Last PTT timing and receive diagnostics",desk::statistics));
         panel.add(button("Private echo  ·  BrandMeister Parrot",()->{
             if(ui.session!=null){ui.error(new IllegalStateException("Disconnect first."));return;}
@@ -306,7 +308,7 @@ final class SettingsIndex extends JPanel {
             {"TID-MIC and AINA buttons","Bluetooth PTT","Wake the button and match its number. For AINA Smart Button v2, release all buttons and test PTT1. Choose a microphone and speaker separately in Sound."},
             {"USB, Bluetooth and HID switch PTT","Bluetooth PTT","Choose Find devices, select your controller or HID switch and choose Connect & test. Compatible PoC handsets expose a standard HID button. Release all buttons, tap just PTT and check its number. Enable button allows background use. If an enabled TID-MIC or AINA drops, Conduit retries that device. Choose Retest on Home, tap and release PTT here, then enable it again. Disconnect stops retries. Audio is separate."},
             {"Transmit timer and keyboard","Push to talk","Disconnect to change Listen only. Hold Space on Home. The one-minute warning is a reminder. New profiles stop at 180 seconds. Ctrl + Alt + Space is optional."},
-            {"Offline tests and private echo","Audio tests","Hold Space for up to 15 seconds offline. Changing codecs restarts the same sample. Choose private BrandMeister Parrot for echo. Public TG 9990 is a different destination."},
+            {"Offline tests and private echo","Audio tests","Focus Record and hold Space for five seconds of normal speech. Setup sets all gains near −15 dBFS on the first valid take. In Settings, try the equalizer and Preview gain, then save EQ only or apply to all modes. Each codec restarts the same sample. Choose private BrandMeister Parrot for echo. Public TG 9990 is a different destination."},
             {"QRZ and WRL","Logbooks","QRZ Send on Log caller only applies to new manual Home logs. Select a WRL logbook and review past contacts before syncing. Internet contacts use a placeholder band."},
             {"Device transfer","Settings","Open Tools → Device sync. Disconnect both radios and use the same private LAN. Scan the PC with your phone in either direction. Compare six digits. Credentials stay local."},
             {"Recording and transcription","Recording & transcripts","Record only where permitted. Received clips are limited to three minutes. Double-click a history row for caller options. Speech recognition runs locally."},
@@ -324,7 +326,7 @@ final class SettingsIndex extends JPanel {
         }
         pane.add(scroll(topics));return pane;
     }
-    static final String[] STEPS={"","Station","Sound","Push to talk"};
+    static final String[] STEPS={"","Station","Sound","Offline audio test","Push to talk"};
     void goBack(){select(stage==0?"Settings":STEPS[stage]);}
     void updateNavigation(){
         boolean nested=stage>0&&current!=pages.get(STEPS[stage]);
@@ -335,16 +337,18 @@ final class SettingsIndex extends JPanel {
         ui.station.connect.setVisible(stage==0);
     }
     void endGuide(){
-        stage=0;ui.setupOpen=false;wizard.setVisible(false);updateNavigation();
+        ui.audioTests.endCalibration();
+        calibrationDone=false;stage=0;ui.setupOpen=false;wizard.setVisible(false);updateNavigation();
         if(current==ui.audioTests)ui.audioTests.returnLink.setVisible(true);
     }
     void previousStage(){if(stage>1){stage-=2;advance();}}
     void advance(){
-        if(stage==3){ui.station.save();endGuide();desk.showPage(0);ui.status("Setup saved · Review your destination");return;}
+        if(stage==4){ui.station.save();endGuide();desk.showPage(0);ui.status("Setup saved · Review your destination");return;}
         stage++;wizard.setVisible(true);
+        if(stage==3&&!calibrationDone)ui.audioTests.beginCalibration();
         select(STEPS[stage]);
-        step.setText(new String[]{"","1 of 3 · Station","2 of 3 · Sound","3 of 3 · Transmit access"}[stage]);
-        next.setText(stage==3?"Finish":"Next");
+        step.setText(new String[]{"","1 of 4 · Station","2 of 4 · Sound","3 of 4 · Mic check (optional)","4 of 4 · Transmit access"}[stage]);
+        next.setText(stage==4?"Finish":stage==3&&!calibrationDone?"Skip mic check":"Next");
     }
     boolean offerGuide(){
         // Old builds wrote guided for both cancellation and skip. Leave a Home shortcut.

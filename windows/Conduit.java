@@ -123,6 +123,7 @@ public final class Conduit extends JFrame {
         KeyboardFocusManager.getCurrentKeyboardFocusManager().addKeyEventDispatcher(e->radioKey(e,isActive(),getFocusOwner()));
         addWindowFocusListener(new WindowAdapter(){public void windowLostFocus(WindowEvent e){
             accessory.background();
+            if(audioTests.capturing)audioTests.stop();
             if(session!=null)session.hold.leaveWindow();
             releaseLocal();
         }
@@ -903,7 +904,7 @@ public final class Conduit extends JFrame {
         grid.add(new JLabel("TID-MIC uses its own beep"));grid.add(new JLabel("Tone plays after the first packet"));
         grid.add(level);grid.add(radio.option("Lighter M17 voices","lighterRx",false));
         grid.add(testSpeakers);
-        grid.add(button("Offline audio test",()->desk.settings.setSelectedComponent(audioTests)));
+        grid.add(button("Mic test and transmit EQ",()->desk.settings.setSelectedComponent(audioTests)));
         grid.add(refreshDevices);
         grid.add(button("Bluetooth PTT",()->desk.settings.setSelectedComponent(accessory)));
         grid.add(button("Push to talk",()->desk.settings.select("Push to talk")));

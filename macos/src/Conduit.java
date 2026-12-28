@@ -182,7 +182,7 @@ public final class Conduit extends JFrame {
             // A held key must not turn into PTT when a control changes focus.
             boolean radioFocus=desk.page==0&&(focus==desk.radio||focus==desk.face||focus==ptt);
             boolean recordFocus=audioTests.visibleTest()&&(focus==audioTests.record||focus==audioTests);
-            if(spaceElsewhere||!active||(setupOpen&&!(recordFocus&&session==null&&desk.settings.stage==2))||e.getModifiersEx()!=0||
+            if(spaceElsewhere||!active||(setupOpen&&!(recordFocus&&session==null&&(desk.settings.stage==2||desk.settings.stage==3)))||e.getModifiersEx()!=0||
                     MenuSelectionManager.defaultManager().getSelectedPath().length!=0||!radioFocus&&!recordFocus){
                 spaceElsewhere=true;return false;
             }
@@ -834,7 +834,7 @@ public final class Conduit extends JFrame {
         grid.add(new JLabel("TID-MIC uses its own beep"));grid.add(new JLabel("Tone plays after the first packet"));
         grid.add(level);grid.add(radio.option("Lighter M17 voices","lighterRx",false));
         grid.add(testSpeakers);
-        grid.add(button("Offline audio test",()->desk.settings.setSelectedComponent(audioTests)));
+        grid.add(button("Transmit EQ and mic test",()->desk.settings.setSelectedComponent(audioTests)));
         refreshAudio.addActionListener(e->{
             if(session!=null){error(new IllegalStateException("Disconnect before changing audio devices"));return;}
             refreshDevices(Devices::scan,3000);

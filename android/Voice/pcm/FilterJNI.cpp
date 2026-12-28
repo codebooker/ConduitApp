@@ -1,10 +1,18 @@
 #include "../SpeechFilter.h"
 #include <jni.h>
 #include <new>
+extern "C" JNIEXPORT jint JNICALL Java_local_relay_voice_PcmFilter_swapProfile(JNIEnv*,jclass,jint value){
+    int previous=SpeechFilter::nextProfile;
+    SpeechFilter::nextProfile=value;
+    return previous;
+}
+extern "C" JNIEXPORT jdouble JNICALL Java_local_relay_voice_PcmFilter_peak(JNIEnv*,jclass,jlong handle){
+    return reinterpret_cast<SpeechFilter*>(handle)->measuredPeak;
+}
 
 extern "C" JNIEXPORT jdouble JNICALL Java_local_relay_voice_PcmFilter_swapTrim(JNIEnv*,jclass,jdouble value){
     double previous=SpeechFilter::nextTrim;
-    SpeechFilter::nextTrim=std::clamp(double(value),0.25,2.0);
+    SpeechFilter::nextTrim=std::clamp(double(value),0.06,2.0);
     return previous;
 }
 
