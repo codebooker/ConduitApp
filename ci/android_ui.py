@@ -15,7 +15,7 @@ def adb(*args):
     return subprocess.check_output(["adb", "-s", serial, *args], timeout=45, text=True)
 
 
-def find(label, scroll=False):
+def find(label, scroll=False, state=None):
     for attempt in range(5):
         adb("shell", "uiautomator", "dump", "/sdcard/window.xml")
         root = ET.fromstring(adb("exec-out", "cat", "/sdcard/window.xml"))
@@ -27,7 +27,9 @@ def find(label, scroll=False):
                 value = node.get(key, "").strip()
                 if value:
                     labels.append(value[:55])
-                if value.casefold() == label.casefold():
+                if state is not None and key == "content-desc" and value.startswith(label + ". ") and value.endswith(". " + state):
+                    return node
+                if state is None and value.casefold() == label.casefold():
                     return node
         if scroll and labels:
             adb("shell", "input", "swipe", "520", "1860", "520", "980", "350")
@@ -58,9 +60,11 @@ find("Your station")
 tap("Back")
 tap("Skip setup")
 tap("Settings")
-tap("RadioID lookup", True)
-find("D-STAR first names")
+find("RadioID lookup", True, "On")
 tap("RadioID lookup")
+find("RadioID lookup", state="Off")
+tap("RadioID lookup")
+find("D-STAR first names")
 tap("Audio tests", True)
 find("Offline audio test")
 find("Private echo")
