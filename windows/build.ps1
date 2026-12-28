@@ -49,9 +49,15 @@ Copy-Item ../android/assets/earth.dat,../android/artwork/Conduit-logo-dark.svg,.
 git rev-parse --short HEAD | Set-Content -Encoding ascii "$classes/build.txt"
 Set-Content -Encoding ascii "$classes/version.txt" $releaseVersion
 Copy-Item borders.dat,cities.dat,GEONAMES.txt $classes
-# Keep portable test helpers out of the shipped application.
-if(Test-Path build/tests){Remove-Item -Recurse -Force build/tests}
-New-Item -ItemType Directory -Force build/tests | Out-Null
+$testOutput=Join-Path $PSScriptRoot 'build/tests'
+if(Test-Path -LiteralPath $testOutput){
+    $old=Get-Item -LiteralPath $testOutput -Force
+    if(!$old.PSIsContainer -or $old.FullName -ne [IO.Path]::GetFullPath($testOutput) -or
+       ($old.Attributes -band [IO.FileAttributes]::ReparsePoint) -or
+       ($old.Parent.Attributes -band [IO.FileAttributes]::ReparsePoint)){throw 'Unexpected test output path'}
+    Remove-Item -LiteralPath $old.FullName -Recurse -Force
+}
+New-Item -ItemType Directory -Path $testOutput | Out-Null
 $cp="$classes;build/jars/zxing.jar;build/jars/jsvg.jar;build/jars/flatlaf.jar;build/jars/json.jar;build/jars/gson.jar;build/tests"
 Invoke-JdkTool javac @('-cp',$cp,'-sourcepath',"build/src-$buildId",'-d','build/tests','DesktopTest.java','tests/WindowsRecoveryTest.java','tests/WindowsMicTest.java','tests/WindowsRoutesTest.java','tests/PitchTest.java','tests/RadioParityTest.java','tests/CallerTest.java','tests/DeviceSyncTest.java','tests/LogbookTest.java','tests/TransmitGainTest.java','tests/AudioTestsTest.java','tests/SpeechModelsTest.java','tests/GlobeSpeakerTest.java','tests/BrandMeisterSyncTest.java','../android/tests/Loop.java','../android/tests/SwitchTest.java','../android/tests/P25OrderTest.java','../android/tests/ReflectorOrderTest.java','../android/tests/BleMaskTest.java','../android/tests/M17Test.java','../android/tests/M17SenderTest.java')
 foreach ($test in 'SwitchTest','P25OrderTest','ReflectorOrderTest','BleMaskTest','M17Test','M17SenderTest','DesktopTest','WindowsRecoveryTest','WindowsMicTest','PitchTest','RadioParityTest','CallerTest','DeviceSyncTest','LogbookTest','TransmitGainTest','AudioTestsTest','SpeechModelsTest'){
@@ -114,7 +120,7 @@ if($LASTEXITCODE){throw "Bluetooth report check failed"}
 Copy-Item build/relay.dll,build/ConduitSpeechAVX2.dll,build/ConduitController.exe,README.md,GEONAMES.txt,deps/tiny.en.bin "$dest/Conduit"
 New-Item -ItemType Directory -Force "$dest/Conduit/licenses" | Out-Null
 Copy-Item ../android/libs/NOTICE.txt "$dest/Conduit/licenses/zxing-NOTICE.txt"
-Copy-Item ../android/libs/Apache-2.0.txt,../android/COPYING,../android/Voice/gsm/COPYRIGHT,../android/assets/Codec2-notices.txt,../android/assets/Additional-notices.txt,../android/assets/RustNotices.html,../shared/whisper/LICENSE,../DEPENDENCIES.md "$dest/Conduit/licenses"
+Copy-Item ../android/libs/Apache-2.0.txt,../android/COPYING,../android/Voice/gsm/COPYRIGHT,../android/assets/Codec2-notices.txt,../android/assets/Additional-notices.txt,../android/assets/RustNotices.html,../shared/whisper/LICENSE,../DEPENDENCIES.md,../LICENSE-SCOPE.md,../PolyForm-Noncommercial-1.0.0.txt "$dest/Conduit/licenses"
 Copy-Item ../android/assets/m17.tsv "$dest/Conduit/licenses"
 Copy-Item ../android/Voice/codec2/COPYING "$dest/Conduit/licenses/Codec2-LGPL.txt"
 Copy-Item ../android/Voice/imbe/README.md "$dest/Conduit/licenses/P25.md"

@@ -10,24 +10,26 @@ public class PresetSyncTest extends Loop {
     Conduit app;
     Session radio;
     void nextDPlusCaller(){
-        var session=new Session(app,true,QuickTune.Mode.DSTAR);
+        // Wire arrival and Session's stale-audio check must use the same clock.
+        var now=new java.util.concurrent.atomic.AtomicLong(1000);
+        var session=new Session(app,true,QuickTune.Mode.DSTAR,()->0L,now::get);
         var link=session.link=new Master("N0ABC","REF001",'C',"127.0.0.1",0,session);
         session.online=link.connected=true;
         var d=link.star;
         try{
-            d.receive(DPlusReceiveTest.header(1,"W1ABC"),1000);
-            d.receive(DPlusReceiveTest.packet(29,32,1,0),1020);
-            d.receive(DPlusReceiveTest.packet(29,32,1,1),1040);
+            d.receive(DPlusReceiveTest.header(1,"W1ABC"),now.get());
+            d.receive(DPlusReceiveTest.packet(29,32,1,0),now.addAndGet(20));
+            d.receive(DPlusReceiveTest.packet(29,32,1,1),now.addAndGet(20));
             session.routeChanged(false);
-            d.receive(DPlusReceiveTest.header(2,"K2ABC"),1840);
-            d.expire(2189);
-            assert link.bufferedOpeningMillis(2189)>0;
-            d.receive(DPlusReceiveTest.packet(29,32,2,0),2190);
-            assert session.speaker.equals("K2ABC")&&link.bufferedOpeningMillis(2190)==0;
-            assert session.routeMissing&&session.online&&session.queue.size()==3;
+            d.receive(DPlusReceiveTest.header(2,"K2ABC"),now.addAndGet(800));
+            d.expire(now.addAndGet(349));
+            assert link.bufferedOpeningMillis(now.get())>0;
+            d.receive(DPlusReceiveTest.packet(29,32,2,0),now.incrementAndGet());
+            assert session.speaker.equals("K2ABC")&&link.bufferedOpeningMillis(now.get())==0;
+            assert session.routeMissing&&session.online&&session.queue.size()==3&&session.drops==0;
             var first=session.queue.remove();var second=session.queue.remove();var third=session.queue.remove();
             assert first.id()==second.id()&&third.id()>second.id()&&third.samples().length==160;
-            d.receive(DPlusReceiveTest.packet(32,32,2,64),2210);
+            d.receive(DPlusReceiveTest.packet(32,32,2,64),now.addAndGet(20));
             assert session.speaker.isEmpty();
             System.out.println("PASS Windows DPlus native decode retained the next caller through an 800 + 350 ms route gap");
         }finally{session.stop();session.end();}

@@ -1,6 +1,6 @@
 # Conduit for Windows • development build
 
-Version 1.0.54 is a source snapshot. Clone the entire repository. The radio/ directory pins Java sources that differ from the mobile release. Both desktop apps use the same Rust crate and native radio sources.
+Version 1.0.55 is a source snapshot. Clone the entire repository. The radio/ directory pins Java sources that differ from the mobile release. Both desktop apps use the same Rust crate and native radio sources.
 
 To follow the radio while using another app, open Settings → Radio notifications and turn on tray status and connection alerts. Minimize Conduit and hover over its tray icon. Receiving means live audio, Replaying means a recording, and Skip returns the tooltip to Listening while the channel may still be busy. Double-click the icon to restore Conduit. Caller details stay private. Turn on Include the destination to show the network and destination.
 
