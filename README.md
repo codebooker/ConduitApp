@@ -7,8 +7,7 @@ Conduit connects amateur radio operators to digital voice networks over Wi-Fi or
 - **Android 10+ (ARM64)** — Install the APK from [#android-beta-downloads](https://discord.com/channels/1582193610764320915/1586229600457859173).
 - **iPhone and iPad (iOS or iPadOS 17+)** — Install Apple’s TestFlight app, then open the invitation in [#ios-beta-downloads](https://discord.com/channels/1582193610764320915/1586942035930251425) on your device. Tap **Accept**, then **Install**. Places are limited.
 - **Mac (Apple silicon, macOS 14+)** — Download the DMG from [#macos-beta-downloads](https://discord.com/channels/1582193610764320915/1586942103454482646), open it and drag Conduit into Applications. The beta app is signed and notarized.
-
-Windows is still in development. Future builds will be available in [#windows-beta-downloads](https://discord.com/channels/1582193610764320915/1586942154284994580).
+- **Windows (x64)** — Choose the MSI installer or extract the entire portable ZIP from [#windows-beta-downloads](https://discord.com/channels/1582193610764320915/1586942154284994580). Both downloads are unsigned. Check your download against `SHA256SUMS.txt`.
 
 See [platform availability](https://conduitradio.app/#beta) and [beta terms](BETA-TERMS.md).
 
@@ -16,7 +15,7 @@ See [platform availability](https://conduitradio.app/#beta) and [beta terms](BET
 | --- | --- |
 | [android](android/) | Android 0.1153.0 (1177), Java and native audio code for ARM64 |
 | [ios](ios/) | iPhone and iPad 0.577 (577), Swift app and widget extension |
-| [windows](windows/) | Windows 1.0.56, x64 development source |
+| [windows](windows/) | Windows 1.0.56, x64 beta |
 | [macos](macos/) | macOS 0.99.0, Apple silicon beta |
 | [rust](rust/) | Voice processing for DMR, D-STAR, System Fusion and NXDN |
 | [shared/whisper](shared/whisper/) | whisper.cpp 1.9.6 source subset for on-device transcription |
