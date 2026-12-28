@@ -34,8 +34,9 @@ h1{font-size:clamp(3rem,5.65vw,4.875rem)}
 .devices svg{grid-row:span 2;fill:none;stroke:currentColor;stroke-width:2;width:46px}
 .devices h3{font-size:1.3125rem;font-weight:600}
 .devices span,#beta p{color:#354f53;font-size:1rem}
-.beta-info{display:grid;grid-template-columns:1.35fr 1fr;gap:5%;padding-top:24px;border-top:1px solid #b9cdc5}
+.beta-info{display:grid;grid-template-columns:1fr 1.2fr;gap:6%;padding-top:24px;border-top:1px solid #b9cdc5}
 .beta-info h3{font-size:1.25rem;font-weight:600}
+.beta-info p+h3{margin-top:20px}
 .beta-info p{margin-top:10px;max-width:62ch;text-wrap:pretty}
 .beta-info a{color:#075d50;font-weight:600}
 @media(max-width:760px){.beta-info{grid-template-columns:1fr;gap:24px}}
