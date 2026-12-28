@@ -347,6 +347,8 @@ struct Desk: View {
             i+1 < CommandLine.arguments.count, let tab = Int(CommandLine.arguments[i+1]),
             (0...3).contains(tab) { page = tab }
           if CommandLine.arguments.contains("-radioLayoutPreview") {
+            // A preview skips the live link that normally supplies this capability.
+            radio.writable = !listenOnly
             radio.ready = true
             radio.connected = true
             radio.live = true
