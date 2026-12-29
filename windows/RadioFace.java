@@ -99,7 +99,7 @@ final class RadioFace extends JComponent {
         seconds.setEnabled(repeat.getSelectedIndex()!=2);
         repeat.addActionListener(e->seconds.setEnabled(repeat.getSelectedIndex()!=2));
         var enabled=new JCheckBox("Show location in the radio panel",app.radio.compass.isSelected());
-        var hamdb=new JCheckBox("Look up missing grids and places · HamDB → QRZ → HamQTH",app.prefs.getBoolean("hamdb",false));
+        var hamdb=new JCheckBox("HamDB lookup · send heard call signs for location",grids.callerLookup());
         var star=new JCheckBox("Use received D-STAR positions",app.prefs.getBoolean("starGrid",false));
         var units=new JComboBox<>(new String[]{"Miles","Kilometers"});units.setSelectedIndex(app.radio.miles.isSelected()?0:1);
         var status=new JLabel();
@@ -114,7 +114,7 @@ final class RadioFace extends JComponent {
         var tabs=new JTabbedPane();
         var display=new JPanel(new GridLayout(0,1,0,4));
         display.add(status);
-        for(Component c:new Component[]{enabled,new JLabel("My grid"),home,style,repeat,new JLabel("Display time (seconds)"),seconds,units,star,hamdb,new JLabel("≈ Estimates are saved for logged contacts")})display.add(c);
+        for(Component c:new Component[]{enabled,new JLabel("My grid"),home,style,repeat,new JLabel("Display time (seconds)"),seconds,units,star,hamdb,new JLabel("Logbook lookup is separate under Globe → Layers.")})display.add(c);
         var tools=new JPanel(new GridLayout(0,1,0,4));
         for(Component c:new Component[]{new JLabel("Offline preview · sample caller grid"),target,preview,new JLabel("Edit a station by call sign"),peer,button("Edit caller grid",()->editGrid(Contacts.upper(peer)))})tools.add(c);
         var scroll=new JScrollPane(display);
@@ -128,7 +128,8 @@ final class RadioFace extends JComponent {
         if(home.getText().isBlank())app.prefs.remove("homeGrid");
         if((units.getSelectedIndex()==0)!=app.radio.miles.isSelected())app.radio.miles.doClick();
         app.prefs.putBoolean("starGrid",star.isSelected());
-        setLookup(hamdb.isSelected());
+        if(hamdb.isSelected()!=grids.callerLookup())grids.reset();
+        app.prefs.putBoolean("callerHamDB",hamdb.isSelected());
         app.prefs.putBoolean("callerGlobe",style.getSelectedIndex()==1);
         app.prefs.putBoolean("followSpeaker",repeat.getSelectedIndex()==2);
         if(repeat.getSelectedIndex()!=2)app.prefs.putBoolean("repeatLocation",repeat.getSelectedIndex()==1);
@@ -138,6 +139,7 @@ final class RadioFace extends JComponent {
     }
     void setLookup(boolean enabled){
         if(enabled==app.prefs.getBoolean("hamdb",false))return;
+        app.prefs.putBoolean("callerHamDB",grids.callerLookup());
         grids.reset();
         app.prefs.putBoolean("hamdb",enabled);
     }

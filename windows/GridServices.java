@@ -143,6 +143,9 @@ final class GridServices {
         return "";
     }
     String resolve(String mine,String call,GridLookup.Source primary,BooleanSupplier active){
+        return resolve(mine,call,primary,active,true);
+    }
+    String resolve(String mine,String call,GridLookup.Source primary,BooleanSupplier active,boolean fallbackAllowed){
         place="";fromLog=false;
         if(!GridLookup.eligible(mine,call))return "";
         List<GridLookup.Source> sources=List.of(primary,
@@ -160,6 +163,7 @@ final class GridServices {
             });
         String fallback="";
         for(var service:sources){
+            if(service!=primary&&!fallbackAllowed)break;
             place="";
             if(!active.getAsBoolean())return "";
             try{String grid=valid(service.fetch(call));if(!grid.isEmpty()){fromLog=service==sources.get(1);return grid;}}catch(Exception unavailable){}

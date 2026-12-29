@@ -21,7 +21,7 @@ public final class GlobeSpeakerTest {
             var earth=home.map;var log=app.contacts.globe;
             log.home.setText("FN20");earth.setSize(380,360);earth.rotate=true;
             app.radio.compass.doClick(0);
-            assert !app.radio.compass.isSelected()&&!face.grids.enabled();
+            assert !app.radio.compass.isSelected()&&face.grids.enabled();
             app.prefs.putBoolean("hamdb",true);assert face.grids.enabled();
             app.prefs.putBoolean("hamdb",false);
             app.prefs.putBoolean("liveDirectory",true);

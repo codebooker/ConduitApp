@@ -31,6 +31,7 @@ final class SettingsIndex extends JPanel {
     final Map<Component,Font> fonts=new WeakHashMap<>();
     Component current;
     int scale;
+    final StationEditors editors;
     SettingsIndex(Desk desk,JComponent station){
         super(new BorderLayout(0,10));this.desk=desk;ui=desk.ui;
         setOpaque(false);
@@ -61,17 +62,17 @@ final class SettingsIndex extends JPanel {
         });
         searchSettings.registerKeyboardAction(e->searchSettings.setText(""),KeyStroke.getKeyStroke("ESCAPE"),WHEN_FOCUSED);
         page("Settings",index);page("Station",station);page("Sound",soundScroll(ui.sound()));
+        editors=new StationEditors(this);
+        page(StationEditors.IDENTITY,editors.identity);page(IAX.label,editors.iax);
         page("Offline audio test",ui.audioTests);page("Transmit gain",ui.transmitGain);page("Bluetooth PTT",ui.accessory);
         page("Caller information",ui.radio);page("Logbooks",ui.books);page("Push to talk",ptt());
         page("Recording & transcripts",recording());page("Audio tests",tests());page("Help",help());
         group("Station");
-        row("Call sign",loginSummary(),()->select("Station"));
-        row("Favorites","Manage saved destinations",()->desk.showPage(1));
+        row(StationEditors.IDENTITY,"Call sign, DMR, P25 and NXDN",()->editors.open(false));
         row("Preferred names","Private names for callers",ui.radio::preferred);
-        row("DMR networks","BrandMeister, TGIF, FreeDMR, System X and ADN",()->networkSettings(null,false));
-        for(var mode:new QuickTune.Mode[]{NODE,ASL,ECHOLINK,IAX})row(mode.label,"Server and login",()->networkSettings(mode,false));
-        row("DMR & P25 radio ID","Use your assigned seven-digit ID",()->networkSettings(null,true));
-        row("NXDN radio ID","Receive only without an ID",()->networkSettings(NXDN,true));
+        row("DMR networks","BrandMeister, TGIF, FreeDMR, System X and ADN",()->networkSettings(null));
+        for(var mode:new QuickTune.Mode[]{NODE,ASL,ECHOLINK})row(mode.label,"Server and login",()->networkSettings(mode));
+        row(IAX.label,"Node login",()->editors.open(true));
         group("Radio");
         row("Caller information","RadioID, NXDN and first names",()->select("Caller information"));
         row("Radio meter","RX level, packet loss and DMR ping",()->select("Caller information"));
@@ -102,13 +103,6 @@ final class SettingsIndex extends JPanel {
             "Windows x64 · "+version()+"\nDevelopment build · "+buildInfo("build.txt")+"\nJava "+Runtime.version(),
             "Conduit for Windows",JOptionPane.INFORMATION_MESSAGE));
         ((JButton)groups.getComponent(0)).doClick(0);select("Settings");
-    }
-    String loginSummary(){
-        try{
-            int count=0;
-            for(String k:ui.prefs.node("bindings").keys())if(k.startsWith("radio.")&&Vault.has(k))count++;
-            return "Station and destination · "+count+" saved login"+(count==1?"":"s");
-        }catch(Exception ignored){return "Station, network and destination";}
     }
     String version(){return buildInfo("version.txt");}
     private String buildInfo(String file){
@@ -146,6 +140,7 @@ final class SettingsIndex extends JPanel {
         if(stage>0&&name.equals("Settings"))endGuide();
         var next=Objects.requireNonNull(pages.get(name));
         if(next!=current&&(next==ui.accessory||name.equals("Sound")))ui.inspectAudio();
+        if(current==editors.iax&&next!=current)editors.password.setText("");
         if(current==ui.audioTests&&next!=current)ui.audioTests.endCalibration();
         if(current==ui.accessory&&next!=current)ui.accessory.leaveSetup();
         current=next;title.setText(name);cards.show(body,name);
@@ -172,8 +167,10 @@ final class SettingsIndex extends JPanel {
         String aliases=switch(name){
             case "Caller information"->"caller names callsign call sign radio id lookup dmr p25 m17 d star system fusion ysf pi star";
             case "Radio meter"->"rx stats packet loss gaps underruns ping latency dmr server rtt";
-            case "Call sign"->"callsign identity operator";
-            case "DMR networks"->"bm password hotspot security login";
+            case StationEditors.IDENTITY->"callsign identity operator dmr id p25 id nxdn id radioid";
+            case "IAX Direct"->"iax node login server password extension context";
+            case "Caller compass"->"hamdb ham db location map bearing";
+            case "DMR networks"->"bm password hotspot security login brandmeister master country hostname";
             case "Sound"->"audio microphone usb mic gain speaker headset headphones bluetooth volume automatic leveling too quiet playback";
             case "Push to talk"->"ptt receive only rx lock transmit limit shortcut hotkey space";
             case "Bluetooth / USB PTT"->"ble poc tid-mic tidmic aina hid controller switch";
@@ -193,7 +190,7 @@ final class SettingsIndex extends JPanel {
             }else if(name.equals("Push to talk")&&query.contains("limit"))ui.seconds.requestFocusInWindow();
         });
         result.putClientProperty("searchTerms",normalize(name+" "+aliases));
-        keywords.put(result,normalize(name+" "+(name.equals("Call sign")?"":detail)+" "+aliases));
+        keywords.put(result,normalize(name+" "+detail+" "+aliases));
     }
     static String normalize(String value){
         return value.toLowerCase(Locale.ROOT).replaceAll("[^\\p{L}\\p{N}]+"," ").strip().replaceAll("\\btid mic\\b","tidmic");
@@ -221,13 +218,13 @@ final class SettingsIndex extends JPanel {
         var copy=clear(new GridLayout(2,1));copy.add(label(name,16,WHITE));copy.add(label(detail,13,MUTED));b.add(copy);b.add(label("›",24,MINT),BorderLayout.EAST);
         b.getAccessibleContext().setAccessibleName(name);b.setMargin(new Insets(10,14,10,14));b.setToolTipText(detail);return b;
     }
-    void networkSettings(QuickTune.Mode mode,boolean id){
+    void networkSettings(QuickTune.Mode mode){
         // Opening a settings result must not retune the station or clear a
         // session-only password. Leave any network change to the operator.
         select("Station");
         var st=ui.station;
-        boolean matches=mode==null?st.current==BRANDMEISTER||st.current.network!=null||id&&st.current==P25:st.current==mode;
-        if(mode==null&&!id){
+        boolean matches=mode==null?st.current==BRANDMEISTER||st.current.network!=null:st.current==mode;
+        if(mode==null){
             String query=" "+normalize(searchSettings.getText())+" ";
             var requested=query.contains(" tgif ")?TGIF:query.contains(" freedmr ")?FREE:
                     query.contains(" system x ")?SYSTEM_X:query.contains(" adn ")?ADN:
@@ -235,7 +232,7 @@ final class SettingsIndex extends JPanel {
             matches=requested==st.current;
         }
         if(!matches)st.mode.requestFocusInWindow();
-        else if(id)st.id.requestFocusInWindow();
+        else if(st.current==BRANDMEISTER&&normalize(searchSettings.getText()).contains("master"))st.masters.requestFocusInWindow();
         else st.secret.requestFocusInWindow();
     }
     void station(QuickTune.Mode m){
@@ -305,8 +302,8 @@ final class SettingsIndex extends JPanel {
         pane.add(search,BorderLayout.NORTH);
         var topics=new JPanel();topics.setLayout(new BoxLayout(topics,BoxLayout.Y_AXIS));
         String[][] items={
-            {"Connect and missing IDs","Station","Enter your licensed call sign and destination. BrandMeister uses your hotspot password and DMR ID. NXDN without an ID is listen-only. Save login uses Windows protection."},
-            {"Caller names and grids","Caller information","Caller lookups are on by default. Open Settings → Radio → Caller information to change them. Click Stats under the RX meter for DMR server ping and packet loss. Click a caller to review their number, set a preferred name or enter a grid. Set My grid in Caller compass for bearing and distance. On the globe, open Layers to show the live caller independently of the radio panel. Enable online grid lookup there for missing locations. Conduit tries HamDB, QRZ and HamQTH in order. Use Test QRZ XML to check directory access. Click a caller to save an approximate grid locally. Globe → Stations can look up missing pins."},
+            {"Connect and missing IDs","Station","Open Settings → Station → Call sign & radio IDs. Blank P25 uses your DMR ID. For BrandMeister, open DMR networks and choose a master by country and number or Custom hostname. Use your hotspot password. Edit an IAX node under Station → IAX Direct without switching networks. NXDN without an ID is listen-only. Save login uses Windows protection."},
+            {"Caller names and grids","Caller information","Caller lookups are on by default. Open Settings → Radio → Caller information to change them. Click Stats under the RX meter for DMR server ping and packet loss. Click a caller to review their number, set a preferred name or enter a grid. Set My grid in Caller compass for bearing and distance. On the globe, open Layers to show the live caller independently of the radio panel. Caller compass sends heard call signs to HamDB by default for missing grids. Disable this in Caller compass. Globe → Layers controls logbook lookup and optional QRZ and HamQTH fallback. Use Test QRZ XML to check directory access. Click a caller to save an approximate grid locally. Globe → Stations can look up missing pins."},
             {"TID-MIC and AINA buttons","Bluetooth PTT","Wake the button and match its number. For AINA Smart Button v2, release all buttons and test PTT1. Choose a microphone and speaker separately in Sound."},
             {"USB, Bluetooth and HID switch PTT","Bluetooth PTT","Choose Find devices, select your controller or HID switch and choose Connect & test. Compatible PoC handsets expose a standard HID button. Release all buttons, tap just PTT and check its number. Enable button allows background use. If an enabled TID-MIC or AINA drops, Conduit retries that device. Choose Retest on Home, tap and release PTT here, then enable it again. Disconnect stops retries. Audio is separate."},
             {"Transmit timer and keyboard","Push to talk","Disconnect to change Listen only. Hold Space on Home. The one-minute warning is a reminder. New profiles stop at 180 seconds. Ctrl + Alt + Space is optional."},

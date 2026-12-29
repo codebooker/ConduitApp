@@ -14,6 +14,9 @@ final class Station extends JPanel implements Scrollable {
     public boolean getScrollableTracksViewportWidth(){return true;}
     public boolean getScrollableTracksViewportHeight(){return false;}
     final Preferences prefs=Conduit.profile;
+    final JComboBox<BrandMeisterMaster> masters=new JComboBox<>(BrandMeisterMaster.options);
+    private boolean syncingMaster;
+    private String customMaster="";
     final JComboBox<String> mode=new JComboBox<>();
     final JTextField call=new JTextField(prefs.get("call","")),target=new JTextField(),id=new JTextField(),
         host=new JTextField(),suffix=new JTextField(),user=new JTextField(),extension=new JTextField(),context=new JTextField();
@@ -62,6 +65,21 @@ final class Station extends JPanel implements Scrollable {
         hosts=new M17Hosts(getClass().getResourceAsStream("/m17.tsv"));
         for(var m:QuickTune.Mode.values())mode.addItem(m.label);
         mode.setSelectedIndex(initial!=null?initial.ordinal():Math.clamp(prefs.getInt("lastNetwork",0),0,mode.getItemCount()-1));
+        masters.setMaximumRowCount(12);
+        masters.addActionListener(e->{
+            if(syncingMaster||current!=BRANDMEISTER||!masters.isEnabled())return;
+            var choice=(BrandMeisterMaster)masters.getSelectedItem();
+            if(choice==BrandMeisterMaster.find(host.getText()))return;
+            if(BrandMeisterMaster.find(host.getText())==BrandMeisterMaster.CUSTOM)
+                customMaster=host.getText().trim();
+            host.setText(choice==BrandMeisterMaster.CUSTOM?customMaster:choice.host());
+            if(choice==BrandMeisterMaster.CUSTOM)host.requestFocusInWindow();
+        });
+        Conduit.watch(host,()->{
+            if(current!=BRANDMEISTER)return;
+            secret.setText("");
+            syncMaster();
+        });
         mode.addActionListener(e->change());
         route.addActionListener(e->layoutFields());
         hints();
@@ -101,14 +119,23 @@ final class Station extends JPanel implements Scrollable {
         c.gridx=1;c.weightx=1;c.fill=GridBagConstraints.HORIZONTAL;c.insets.right=0;
         value.setMinimumSize(new Dimension(40,32));fields.add(value,c);
     }
-    void save(){
+    void save(){save(true);}
+    void save(boolean saveSelection){
         prefs.put("call",call.getText().trim().toUpperCase(Locale.ROOT));
-        prefs.putInt("lastNetwork",current.ordinal());
+        if(saveSelection)prefs.putInt("lastNetwork",current.ordinal());
         var p=prefs.node(current.name());
         p.put("target",target.getText().trim());p.put("host",host.getText().trim());
         p.put("id",id.getText().trim());p.put("suffix",suffix.getText().trim());
         p.put("user",user.getText());p.put("extension",extension.getText());p.put("context",context.getText());
         p.putBoolean("direct",direct.isSelected());p.putInt("route",route.getSelectedIndex());
+    }
+    void syncMaster(){
+        syncingMaster=true;
+        try{
+            var selected=BrandMeisterMaster.find(host.getText());
+            masters.setSelectedItem(selected);
+            host.setEditable(current!=BRANDMEISTER||selected==BrandMeisterMaster.CUSTOM);
+        }finally{syncingMaster=false;}
     }
     void change(){
         if(current!=null&&!Boolean.getBoolean("conduit.layoutTest"))save();
@@ -128,21 +155,25 @@ final class Station extends JPanel implements Scrollable {
         row("Network",mode);row("Call sign",call);row("Destination",target);
         boolean dmr=current==BRANDMEISTER||current.network!=null;
         if(dmr||current==P25||current==NXDN||current==NODE)
-            row(current==NODE?"Assigned node":current==NXDN?"NXDN ID (optional)":"DMR ID",id);
-        if(current==BRANDMEISTER){row("",direct);}
+            row(current==NODE?"Assigned node":current==NXDN?"NXDN ID (optional)":current==P25?"P25 radio ID":"DMR ID",id);
+        syncMaster();
+        if(current==BRANDMEISTER){row("",direct);row("Master server",masters);}
         if(current.network!=null)row("Hotspot suffix",suffix);
-        if(dmr||current==IAX)row("Server / port",host);
+        if(dmr||current==IAX)row(current==BRANDMEISTER?"Hostname":"Server / port",host);
         if(current==IAX){row("Username",user);row("Extension",extension);row("Context",context);}
         if(current==ECHOLINK)row("Connection",route);
         if(dmr||current==ASL||current==NODE||current==IAX||current==ECHOLINK)row(current==ASL?"Portal password":current==NODE?"Node password":"Password",secret);
         if(secret.getParent()==fields){row("Windows vault",credentials);loginHint();}
         if(current==ECHOLINK&&route.getSelectedIndex()!=0){row("Proxy server",host);row("Proxy password",proxySecret);}
-        hint.setText("<html><body style='width:210px'>"+(current==BRANDMEISTER?"Enter a talkgroup such as 91, or PARROT for private echo.":current==IAX?"Enter the numeric node and IAX server with optional port.":current.hint)+"</body></html>");
+        hint.setText("<html><body style='width:210px'>"+(current==BRANDMEISTER?"Choose a nearby master or Custom hostname. Use your seven-digit DMR ID and Hotspot Security password from BrandMeister SelfCare.":current==IAX?"Enter the numeric node and IAX server with optional port.":current.hint)+"</body></html>");
         revalidate();repaint();
     }
     static byte[] bytes(JPasswordField field){
         char[] chars=field.getPassword();
         try{return new String(chars).getBytes(StandardCharsets.UTF_8);}finally{Arrays.fill(chars,'\0');}
+    }
+    static boolean validNxdn(String value){
+        return value.isEmpty()||(value.matches("[1-9][0-9]{0,4}")&&Integer.parseInt(value)<=65534);
     }
     boolean parrot(){return current==BRANDMEISTER&&!direct.isSelected()&&target.getText().trim().equalsIgnoreCase("PARROT");}
     int destination(){
@@ -179,8 +210,8 @@ final class Station extends JPanel implements Scrollable {
                     return guarded(new Master(c,hosts.lookup(Destination.ref(d),module),module,s,d==Destination.M17_ECHO));
                 case YSF:return guarded(new Master(c,d,s));
                 case NXDN:
+                    if(!validNxdn(number))throw new IllegalArgumentException("Use NXDN ID 1–65534 or leave blank to listen.");
                     int nx=number.isEmpty()?0:Integer.parseInt(number);
-                    if(nx<0||nx>65535)throw new IllegalArgumentException("Check NXDN ID");
                     return guarded(new Master(c,nx,d,s));
                 case P25:
                     if(!number.matches("[1-9][0-9]{6}"))throw new IllegalArgumentException("Enter a seven-digit radio ID");

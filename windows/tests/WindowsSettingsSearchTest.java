@@ -284,6 +284,11 @@ public final class WindowsSettingsSearchTest {
             return null;
         });
         try{
+            ui(()->{app.station.call.setText("N0ABC");return null;});
+            for(String query:new String[]{"callsign","DMR ID","P25 ID","NXDN ID"})
+                search(query,StationEditors.IDENTITY,null);
+            search("IAX node","IAX Direct",null);
+            search("BrandMeister master","Station",app.station.mode);
             search("TGIF password","Station",app.station.secret);
             search("BM password","Station",app.station.mode);
             search("USB mic","Sound",app.inputs);
@@ -292,7 +297,7 @@ public final class WindowsSettingsSearchTest {
             search("transmit limit","Push to talk",app.seconds);
             search("TIDMIC","Bluetooth PTT",null);
             search("TID-MIC","Bluetooth PTT",null);
-            System.out.println("PASS Windows Settings Enter, focus and navigation for 8 queries, TGIF 3100 and unsaved password intact");
+            System.out.println("PASS Windows Settings Enter, focus and navigation for 14 queries, TGIF 3100 and unsaved password intact");
             loginFocus();
             logbookFocus();
             longDevices();

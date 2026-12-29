@@ -75,6 +75,8 @@ public class GridLookupTest {
                     radio=new Session(app,true);radio.link=app.station.create(radio);app.session=radio;
                     face=app.desk.face;app.contacts.globe.home.setText("FN20");
                     face.grids.source=call->{requests.incrementAndGet();gate.await(3,TimeUnit.SECONDS);return "JO61VC";};
+                    assert face.grids.enabled();
+                    app.prefs.putBoolean("hamdb",false);
                     app.state.setText("Receiving");face.begin("K1ABC");
                     assert face.grid.isEmpty()&&!face.grids.enabled();
                     app.prefs.putBoolean("hamdb",true);

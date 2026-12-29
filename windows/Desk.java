@@ -439,7 +439,7 @@ final class Desk extends JPanel {
         if(session!=null)session.invalidatePresses();
     }
     void showPage(int n){
-        if(page==3&&n!=3){ui.audioTests.leave();if(settings.stage>0)settings.endGuide();}
+        if(page==3&&n!=3){settings.editors.password.setText("");ui.audioTests.leave();if(settings.stage>0)settings.endGuide();}
         if(n!=3&&ui.accessory.onPage())ui.accessory.leaveSetup();
 
         page=n;if(n!=0)setupLink.setVisible(false);

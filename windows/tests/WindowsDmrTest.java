@@ -185,10 +185,14 @@ public final class WindowsDmrTest extends TgifTest {
                     assert defaults.port==(mode.network==null?54006:62031);
                     defaults.discardUnstarted();
                     st.host.setText("127.0.0.1:65536");
+                    if(mode==QuickTune.Mode.BRANDMEISTER)assert st.secret.getDocument().getLength()==0;
+                    st.secret.setText("fixture");
                     try{st.create(session).discardUnstarted();throw new AssertionError("Invalid port accepted for "+mode);}
                     catch(IllegalArgumentException expected){}
                 }catch(Exception e){throw new RuntimeException(e);}
                 st.host.setText("127.0.0.1:"+socket.getLocalPort());
+                if(mode==QuickTune.Mode.BRANDMEISTER)assert st.secret.getDocument().getLength()==0;
+                st.secret.setText("fixture");
                 try{session.link=st.create(session);}catch(Exception e){throw new RuntimeException(e);}
                 assert session.link.host.equals("127.0.0.1")&&session.link.port==socket.getLocalPort();
                 session.destination=st.destination();app.session=session;st.lock(true);

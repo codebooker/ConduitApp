@@ -410,9 +410,9 @@ public class ParityAuditTest {
         globe.reading=new LocalWeather(area,20,System.currentTimeMillis());
         assert globe.temperature().equals("68°F");
         settings.select("Settings");
-        for(String[] example:new String[][]{{"callsign","Call sign"},{"bigger text","Interface size"},
+        for(String[] example:new String[][]{{"callsign",StationEditors.IDENTITY},{"bigger text","Interface size"},
                 {"USB mic","Sound"},{"headphones","Sound"},{"too quiet","Sound"},{"transmit limit","Push to talk"},
-                {"TIDMIC","Bluetooth / USB PTT"},{"text size","Interface size"},{"mic gain","Sound"},{"DMR ID","DMR & P25 radio ID"},
+                {"TIDMIC","Bluetooth / USB PTT"},{"text size","Interface size"},{"mic gain","Sound"},{"DMR ID",StationEditors.IDENTITY},
                 {"BM password","DMR networks"},{"receive-only","Push to talk"},{"TID-MIC","Bluetooth / USB PTT"},
                 {"radio check","Offline audio test"},{"WRL","World Radio League Logbook"}}){
             settings.searchSettings.setText(example[0]);
