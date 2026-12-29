@@ -39,7 +39,11 @@ final class GridLookup {
         if(!best.isEmpty())return best;
         return enabled()&&face.connection==face.app.session?session.estimate(call):"";
     }
-    boolean enabled(){return face.needsLocation()&&face.app.prefs.getBoolean("hamdb",false);}
+    boolean callerLookup(){
+        var prefs=face.app.prefs;
+        return prefs.getBoolean("callerHamDB",prefs.getBoolean("hamdb",true));
+    }
+    boolean enabled(){return face.needsLocation()&&callerLookup();}
     record Place(String grid,String name){}
     final Map<String,Place> places=new HashMap<>();
     final Set<String> requestedPlaces=new HashSet<>();
@@ -115,6 +119,7 @@ final class GridLookup {
         if(s==null||s!=face.connection||!s.active||!enabled()||!eligible(mine,call))return;
         boolean known=!face.grid.isEmpty();
         if(known){
+            if(!face.app.prefs.getBoolean("hamdb",false))return;
             if(!place(call,face.grid).isEmpty()||places.containsKey(call)||!requestedPlaces.add(call))return;
         }else{
             session.receive(call,false,true,false);
@@ -123,7 +128,7 @@ final class GridLookup {
         int ticket=generation;
         worker.execute(()->{
             if(ticket!=generation||!s.active)return;
-            String result=services.resolve(mine,call,source,()->ticket==generation&&s.active);
+            String result=services.resolve(mine,call,source,()->ticket==generation&&s.active,face.app.prefs.getBoolean("hamdb",false));
             String name=services.place;
             boolean checkXml=services.fromLog&&name.isEmpty();
             SwingUtilities.invokeLater(()->{

@@ -31,7 +31,9 @@ public final class DesktopControls {
         }
         var settings = desk.settings;
         String[][] paths = {
-            {"Station","Call sign","Station"},
+            settings.pages.containsKey("Call sign & radio IDs")
+                ?new String[]{"Station","Call sign & radio IDs","Call sign & radio IDs"}
+                :new String[]{"Station","Call sign","Station"},
             {"Radio","Caller information","Caller information"},
             {"Radio","Radio meter","Caller information"},
             {"Radio","Sound","Sound"},

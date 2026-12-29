@@ -1,10 +1,16 @@
 # Conduit for macOS
 
-Version 0.102.0 for Apple silicon. Clone the whole repository. The Mac-specific Java sources are in src. The build uses shared native code, Windows map data and the iOS app icon.
+Version 0.103.0 for Apple silicon. Clone the whole repository. The Mac-specific Java sources are in src. The build uses shared native code, Windows map data and the iOS app icon.
 
 ## Build locally
 
 On an Apple silicon Mac with Xcode command-line tools, CMake, an edition 2024 Rust toolchain, Python 3 and Eclipse Temurin JDK 27, run `cargo fetch --locked --manifest-path rust/mobile/Cargo.toml` and then `bash macos/build.sh` from the repository root. Set JAVA_HOME to the self-contained JDK. The build checks for dependencies on local Homebrew libraries and packages FlatLaf without its optional native helpers. Set CONDUIT_MODEL to an existing ggml-tiny.en.bin or let the script download and verify it. The script verifies dependencies against windows/build.ps1, runs offline tests and places the app path in macos/build/current. Only an ad hoc local signature is generated. The signed beta is available in the Mac downloads channel on Discord.
+
+## Station settings
+
+Use Settings → Station → Call sign & radio IDs. Leaving P25 blank copies the DMR ID on save. Existing separate IDs can be kept. DMR networks lists BrandMeister masters by country and ID, with Custom hostname for other servers. Edit the IAX Direct login without changing the selected network. Manage destinations in Favorites.
+
+Caller compass looks up missing live caller grids through HamDB by default. Disable this in Caller compass if you do not want heard call signs sent there. Logbook lookup and extra directories remain a separate choice in Globe → Layers.
 
 ## Microphone check
 

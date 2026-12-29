@@ -10,6 +10,7 @@ import static local.relay.voice.QuickTune.Mode.*;
 final class SettingsIndex extends JPanel {
     final Conduit ui;
     final Desk desk;
+    final StationEditors editors;
     final CardLayout cards=new CardLayout();
     final JPanel body=clear(cards),index=clear(new BorderLayout(16,0));
     final JPanel groups=clear(new GridLayout(0,1,0,6)),lists=clear(new CardLayout());
@@ -58,18 +59,19 @@ final class SettingsIndex extends JPanel {
             if(matches.getComponentCount()>0&&matches.getComponent(0) instanceof JButton button)
                 button.requestFocusInWindow();
         });
-        page("Settings",index);page("Station",station);page("Sound",soundScroll(ui.sound()));
+        page("Settings",index);page("Station",station);page("Sound",widthTrackingScroll(ui.sound()));
         page("Offline audio test",ui.audioTests);page("Transmit gain",ui.transmitGain);page("Bluetooth PTT",ui.accessory);
         page("Caller information",ui.radio);page("Logbooks",ui.books);page("Push to talk",ptt());
         page("Recording & transcripts",recording());page("Audio tests",tests());page("Help",help());
         group("Station");
-        row("Call sign",loginSummary(),()->select("Station"));
-        row("Favorites","Manage saved destinations",()->desk.showPage(1));
+        editors=new StationEditors(this);
+        page(StationEditors.IDENTITY,editors.identity);
+        page(IAX.label,editors.iax);
+        row(StationEditors.IDENTITY,"Call sign, DMR, P25 and NXDN",()->editors.open(false));
         row("Preferred names","Private names for callers",ui.radio::preferred);
         row("DMR networks","BrandMeister, TGIF, FreeDMR, System X and ADN",()->station(BRANDMEISTER));
-        for(var mode:new QuickTune.Mode[]{NODE,ASL,ECHOLINK,IAX})row(mode.label,"Server and login",()->station(mode));
-        row("DMR & P25 radio ID","Use your assigned seven-digit ID",()->station(BRANDMEISTER));
-        row("NXDN radio ID","Receive only without an ID",()->station(NXDN));
+        for(var mode:new QuickTune.Mode[]{NODE,ASL,ECHOLINK})row(mode.label,"Server and login",()->station(mode));
+        row(IAX.label,"Node login",()->editors.open(true));
         group("Radio");
         row("Caller information","RadioID, NXDN and first names",()->select("Caller information"));
         row("Radio meter","RX level, packet loss and DMR ping",()->select("Caller information"));
@@ -94,13 +96,6 @@ final class SettingsIndex extends JPanel {
         row("Conduit for Mac","Development build · "+version(),()->JOptionPane.showMessageDialog(ui,"macOS arm64 · "+version()+" · Java "+Runtime.version()));
         ((JButton)groups.getComponent(0)).doClick(0);select("Settings");
     }
-    String loginSummary(){
-        try{
-            int count=0;
-            for(String k:ui.prefs.node("bindings").keys())if(k.startsWith("radio.")&&Vault.has(k))count++;
-            return "Station and destination · "+count+" saved login"+(count==1?"":"s");
-        }catch(Exception ignored){return "Station, network and destination";}
-    }
     String version(){
         try(var in=getClass().getResourceAsStream("/build.txt")){return in==null?"local":new String(in.readAllBytes()).trim();}
         catch(Exception e){return "local";}
@@ -112,7 +107,7 @@ final class SettingsIndex extends JPanel {
     }
     // Device discovery and the scaled combo-box renderer can change the
     // preferred width. Give both Sound columns the actual viewport width.
-    static JScrollPane soundScroll(Component sound){
+    static JScrollPane widthTrackingScroll(Component sound){
         class SoundView extends JPanel implements Scrollable {
             SoundView(){super(new BorderLayout());add(sound,BorderLayout.NORTH);}
             public Dimension getPreferredScrollableViewportSize(){return getPreferredSize();}
@@ -137,6 +132,7 @@ final class SettingsIndex extends JPanel {
         var next=Objects.requireNonNull(pages.get(name));
         if(current!=next&&(current==ui.accessory||current==ui.audioTests||next==ui.accessory||next==ui.audioTests))ui.testPageChanged();
         if(current==ui.audioTests&&next!=current)ui.audioTests.endCalibration();
+        if(current==editors.iax&&current!=next)editors.password.setText("");
         current=next;title.setText(name);cards.show(body,name);updateNavigation();
         if(current==ui.audioTests||current==ui.accessory)ui.release();
         if(current==ui.audioTests)ui.audioTests.enter();else ui.audioTests.stop();
@@ -178,7 +174,7 @@ final class SettingsIndex extends JPanel {
             lastResult=choices.get(name);
             // Network rows normally change the active mode. Search must preserve it.
             switch(name){
-                case "DMR networks","DMR & P25 radio ID","NXDN radio ID","AllStarLink Node","AllStarLink AppAuth","EchoLink","IAX Direct"->{
+                case "DMR networks","AllStarLink Node","AllStarLink AppAuth","EchoLink"->{
                     select("Station");ui.station.mode.requestFocusInWindow();
                     ui.status("Choose the network in Station to edit "+name);
                 }
@@ -262,8 +258,8 @@ final class SettingsIndex extends JPanel {
         pane.add(search,BorderLayout.NORTH);
         var topics=new JPanel();topics.setLayout(new BoxLayout(topics,BoxLayout.Y_AXIS));
         String[][] items={
-            {"Connect and missing IDs","Station","Enter your licensed call sign and destination. BrandMeister uses your hotspot password and DMR ID. NXDN without an ID is listen-only. Save login uses Mac Keychain protection."},
-            {"Caller names and grids","Caller information","Caller lookups are on by default. Open Settings → Radio → Caller information to change them. Click Stats under the RX meter for DMR server ping and packet loss. Click a caller to review their number, set a preferred name or enter a grid. Set My grid in Caller compass for bearing and distance. On the globe, open Layers to show the live caller independently of the radio panel. Enable online grid lookup there for missing locations. Conduit tries HamDB, QRZ and HamQTH in order. Use Test QRZ XML to check directory access. Click a caller to save an approximate grid locally. Globe → Stations can look up missing pins."},
+            {"Connect and missing IDs","Station","Set your call sign and IDs under Settings → Station → Call sign & radio IDs. In DMR networks, choose a BrandMeister master by country and number or select Custom hostname. Use your hotspot password and DMR ID. Edit an IAX Direct node login under Station without switching networks. NXDN without an ID is listen-only. Save login uses Mac Keychain protection."},
+            {"Caller names and grids","Caller information","Caller lookups are on by default. Open Settings → Radio → Caller information to change them. Click Stats under the RX meter for DMR server ping and packet loss. Click a caller to review their number, set a preferred name or enter a grid. Set My grid in Caller compass for bearing and distance. On the globe, open Layers to show the live caller independently of the radio panel. Caller compass uses HamDB by default for missing locations. The globe’s online lookup setting controls saved contacts and optional QRZ and HamQTH fallback. Use Test QRZ XML to check directory access. Click a caller to save an approximate grid locally. Globe → Stations can look up missing pins."},
             {"TID-MIC buttons and sound","Bluetooth PTT","Pair and test the PTT button here. In Sound choose the microphone and speaker separately. A working button does not select an audio route."},
             {"Transmit timer and keyboard","Push to talk","Disconnect to change Listen only. On Home, focus the talk button or click the hint above it, then hold Space. Space on another control operates that control. The one-minute warning is a reminder. New profiles stop at 180 seconds. Control + Option + Space is optional."},
             {"Offline tests and private echo","Audio tests","Hold Space on Record and speak normally for five seconds. Preview EQ, then apply the suggested gain for peaks near −15 dBFS. Changing codecs restarts the same sample. Choose private BrandMeister Parrot for echo. Public TG 9990 is a different destination."},

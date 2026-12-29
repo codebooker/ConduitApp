@@ -151,11 +151,11 @@ final class World extends JPanel {
             book.ui.desk.update.run();
         });
         menu.add(live);
-        var lookup=new JCheckBoxMenuItem("Look up grids and places online",book.ui.prefs.getBoolean("hamdb",false));
-        lookup.setToolTipText("Shares call signs with HamDB, QRZ and HamQTH for the globe and radio panel");
+        var lookup=new JCheckBoxMenuItem("Logbook lookup and extra directories",book.ui.prefs.getBoolean("hamdb",false));
+        lookup.setToolTipText("Shares call signs with HamDB, QRZ and HamQTH for logged contacts and adds fallbacks for enabled caller lookup");
         lookup.addActionListener(e->{
             if(lookup.isSelected()&&JOptionPane.showConfirmDialog(book.ui,
-                "Allow Conduit to send call signs to HamDB, QRZ and HamQTH for caller and logbook locations?",
+                "Allow Conduit to send call signs to HamDB, QRZ and HamQTH for logged contacts and as fallbacks for enabled caller lookup?",
                 "Online grid lookup",JOptionPane.YES_NO_OPTION)!=JOptionPane.YES_OPTION)return;
             face.setLookup(lookup.isSelected());
             face.refreshLocation();

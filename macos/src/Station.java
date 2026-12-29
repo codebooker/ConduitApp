@@ -15,6 +15,8 @@ final class Station extends JPanel implements Scrollable {
     public boolean getScrollableTracksViewportHeight(){return false;}
     final Preferences prefs=Conduit.profile;
     final JComboBox<String> mode=new JComboBox<>();
+    final JComboBox<BrandMeisterMaster> masters=new JComboBox<>(BrandMeisterMaster.options);
+    private boolean syncingMaster;
     final JTextField call=new JTextField(prefs.get("call","")),target=new JTextField(),id=new JTextField(),
         host=new JTextField(),suffix=new JTextField(),user=new JTextField(),extension=new JTextField(),context=new JTextField();
     final JPasswordField secret=new JPasswordField(),proxySecret=new JPasswordField();
@@ -35,15 +37,17 @@ final class Station extends JPanel implements Scrollable {
         return Contact.valid(Contacts.upper(call))&&Vault.has(accountSlot())&&
             binding().equals(prefs.node("bindings").get(accountSlot(),""));
     }
-    void storeLogin(){
+    void storeLogin(){storeLogin(true);}
+    boolean storeLogin(boolean saveSelection){
         try{
             if(!Contact.valid(Contacts.upper(call))||secret.getDocument().getLength()==0)
                 throw new IllegalArgumentException("Enter a call sign and password first.");
             String slot=accountSlot();
             String value=new org.json.JSONObject().put("for",binding()).put("secret",new String(secret.getPassword())).toString();
-            Vault.save(slot,value);prefs.node("bindings").put(slot,binding());save();secret.setText("");loginHint();
+            Vault.save(slot,value);prefs.node("bindings").put(slot,binding());save(saveSelection);secret.setText("");loginHint();
             JOptionPane.showMessageDialog(this,"Saved for this station and server using Mac Keychain protection.");
-        }catch(Exception ex){JOptionPane.showMessageDialog(this,Session.message(ex));}
+            return true;
+        }catch(Exception ex){JOptionPane.showMessageDialog(this,Session.message(ex));return false;}
     }
     void loginHint(){
         boolean saved=savedLogin();secret.putClientProperty("JTextField.placeholderText",saved?"Saved · leave blank to use":"Session only");
@@ -81,6 +85,19 @@ final class Station extends JPanel implements Scrollable {
         add(buttons,BorderLayout.SOUTH);
         JScrollPane formScroll=new JScrollPane(body,JScrollPane.VERTICAL_SCROLLBAR_AS_NEEDED,JScrollPane.HORIZONTAL_SCROLLBAR_NEVER);
         formScroll.setBorder(null);formScroll.getVerticalScrollBar().setUnitIncrement(16);add(formScroll);
+        masters.setMaximumRowCount(12);
+        masters.addActionListener(e->{
+            if(syncingMaster||current!=BRANDMEISTER||!masters.isEnabled())return;
+            var choice=(BrandMeisterMaster)masters.getSelectedItem();
+            if(choice==BrandMeisterMaster.find(host.getText()))return;
+            host.setText(choice.host());
+            if(choice==BrandMeisterMaster.CUSTOM)host.requestFocusInWindow();
+        });
+        Conduit.watch(host,()->{
+            if(current!=BRANDMEISTER)return;
+            secret.setText("");
+            syncMaster();
+        });
         change();
         for(var field:new JTextField[]{call,host,id,user,suffix,extension,context})Conduit.watch(field,this::loginHint);
     }
@@ -97,11 +114,13 @@ final class Station extends JPanel implements Scrollable {
         c.gridx=1;c.weightx=1;c.fill=GridBagConstraints.HORIZONTAL;c.insets.right=0;
         value.setMinimumSize(new Dimension(40,32));fields.add(value,c);
     }
-    void save(){
+    void save(){save(true);}
+    private void save(boolean saveSelection){
         prefs.put("call",call.getText().trim().toUpperCase(Locale.ROOT));
-        prefs.putInt("lastNetwork",current.ordinal());
+        if(saveSelection)prefs.putInt("lastNetwork",current.ordinal());
         var p=prefs.node(current.name());
-        p.put("target",target.getText().trim());p.put("host",host.getText().trim());
+        p.put("target",target.getText().trim());
+        p.put("host",host.getText().trim());
         p.put("id",id.getText().trim());p.put("suffix",suffix.getText().trim());
         p.put("user",user.getText());p.put("extension",extension.getText());p.put("context",context.getText());
         p.putBoolean("direct",direct.isSelected());p.putInt("route",route.getSelectedIndex());
@@ -118,15 +137,24 @@ final class Station extends JPanel implements Scrollable {
         secret.setText("");proxySecret.setText("");
         layoutFields();
     }
+    void syncMaster(){
+        syncingMaster=true;
+        try{
+            var selected=BrandMeisterMaster.find(host.getText());
+            masters.setSelectedItem(selected);
+            host.setEditable(current!=BRANDMEISTER||selected==BrandMeisterMaster.CUSTOM);
+        }finally{syncingMaster=false;}
+    }
     void layoutFields(){
         fields.removeAll();
         row("Network",mode);row("Call sign",call);row("Destination",target);
         boolean dmr=current==BRANDMEISTER||current.network!=null;
         if(dmr||current==P25||current==NXDN||current==NODE)
-            row(current==NODE?"Assigned node":current==NXDN?"NXDN ID (optional)":"DMR ID",id);
-        if(current==BRANDMEISTER){row("",direct);}
+            row(current==NODE?"Assigned node":current==NXDN?"NXDN ID (optional)":current==P25?"P25 radio ID":"DMR ID",id);
+        syncMaster();
+        if(current==BRANDMEISTER){row("",direct);row("Master server",masters);}
         if(current.network!=null)row("Hotspot suffix",suffix);
-        if(dmr||current==IAX)row("Server / port",host);
+        if(dmr||current==IAX)row(current==BRANDMEISTER?"Hostname":"Server / port",host);
         if(current==IAX){row("Username",user);row("Extension",extension);row("Context",context);}
         if(current==ECHOLINK)row("Connection",route);
         if(dmr||current==ASL||current==NODE||current==IAX||current==ECHOLINK)row(current==ASL?"Portal password":current==NODE?"Node password":current==BRANDMEISTER?"Hotspot password":"Password",secret);

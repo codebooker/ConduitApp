@@ -218,7 +218,7 @@ final class Desk extends JPanel {
         var guide=new JTextArea();
         Runnable explain=()->{
             String login=ui.station.current==QuickTune.Mode.BRANDMEISTER
-                ?"Use your seven-digit DMR ID and the Hotspot Security password from BrandMeister SelfCare. Your website password is separate."
+                ?"Choose a nearby master or Custom hostname. Use your seven-digit DMR ID and Hotspot Security password from BrandMeister SelfCare. Your website password is separate."
                 :"Enter the destination for your network. Save login stores credentials in Keychain.";
             guide.setText(login+"\n\nStart in Listen only. You can enable your microphone later under Push to talk.");
             guide.setCaretPosition(0);
@@ -381,6 +381,7 @@ final class Desk extends JPanel {
     }
     void open(Component c){settings.setSelectedComponent(c);showPage(3);}
     void showPage(int n){
+        if(page==3&&n!=3)settings.editors.password.setText("");
         if(page==3&&n!=3){if(ui.accessory.onPage())ui.accessory.leavePicker();ui.audioTests.leave();if(settings.stage>0)settings.endGuide();}
 
         var panel=settings==null?null:settings.getSelectedComponent();
