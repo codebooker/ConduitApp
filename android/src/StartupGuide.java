@@ -147,7 +147,7 @@ final class StartupGuide extends Dialog {
         EditText call=field("Amateur radio call sign","Your call sign",InputType.TYPE_CLASS_TEXT|InputType.TYPE_TEXT_FLAG_CAP_CHARACTERS,m.station());
         if(!m.station().isEmpty()&&(!newStation||m.login.present())){
             call.setEnabled(false);call.setTextColor(m.white);
-            text("To change your call sign, use Settings → Call sign.",false);
+            text("To change your call sign, use Settings → Call sign & radio IDs.",false);
         }
         String radio=Login.suggestedDmr(m,m.station());
         EditText id=field("DMR ID  ·  Optional","7 digits",InputType.TYPE_CLASS_NUMBER,radio);
@@ -190,6 +190,7 @@ final class StartupGuide extends Dialog {
         }
         text("P25 can use your ID now. For BrandMeister, enter the hotspot security password from SelfCare. Your website password is separate.",false);
         EditText host=field("BrandMeister master","Master hostname",InputType.TYPE_CLASS_TEXT|InputType.TYPE_TEXT_FLAG_NO_SUGGESTIONS,"3102.master.brandmeister.network");
+        BrandMeisterMaster.attach(m,body,host);
         EditText key=password=field("Hotspot security password","Optional",InputType.TYPE_CLASS_TEXT|InputType.TYPE_TEXT_VARIATION_PASSWORD,"");
         text("Next saves the login encrypted on this device. Conduit checks it when you connect. Leave it blank to set up later or use another DMR network.",false);
         forward("Next",()->{
@@ -225,7 +226,7 @@ final class StartupGuide extends Dialog {
         EditText home=field("Home grid  ·  Optional","For example, FM18 or FM18LW",InputType.TYPE_CLASS_TEXT|InputType.TYPE_TEXT_FLAG_CAP_CHARACTERS,prefs.getString("homeGrid",""));
         CheckBox compass=check("Show the caller compass",prefs.getBoolean("bearing",false));
         text("The compass needs both grids. It shows the direction and distance when a station first speaks.",false);
-        CheckBox lookup=check("Look up missing grids with HamDB",prefs.getBoolean("hamdb",false));
+        CheckBox lookup=check("Look up missing grids with HamDB",prefs.getBoolean("hamdb",true));
         text("HamDB receives the caller’s call sign and returns an approximate location.",false);
         CheckBox metric=check("Show kilometers instead of miles",!prefs.getBoolean("miles",true));
         CheckBox clock=check("Show local time while talking",m.localInfo.enabled());

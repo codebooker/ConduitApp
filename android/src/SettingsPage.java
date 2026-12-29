@@ -21,13 +21,13 @@ final class SettingsPage extends TabPage {
     int page, offset;
     String previewStation="";
     LinearLayout group;
-    static final int HOME=0, LOG=1, QRZ=2, AUDIO=3, KEYS=4, TEST=5, COMPASS=6, DEVICE=7, BOOST=8, RELEASE=9, SWITCH=10, TIMER=11, DISPLAY=12, BUTTONS=13, ASSIGN=14, RESET_KEYS=15, COMPASS_TIME=16, NOTIFICATIONS=17, BLE=18, NETWORKS=19, VOICE=20, TX_LEVELS=21, TX_GAIN=22, LOCAL=23, NAMES=24, SIZE=25, PERMIT=26, MOTOROLA=27;
+    static final int HOME=0, LOG=1, QRZ=2, AUDIO=3, KEYS=4, TEST=5, COMPASS=6, DEVICE=7, BOOST=8, RELEASE=9, SWITCH=10, TIMER=11, DISPLAY=12, BUTTONS=13, ASSIGN=14, RESET_KEYS=15, COMPASS_TIME=16, NOTIFICATIONS=17, BLE=18, NETWORKS=19, VOICE=20, TX_LEVELS=21, TX_GAIN=22, LOCAL=23, NAMES=24, SIZE=25, PERMIT=26, MOTOROLA=27, IDENTITY=28;
     private TxGain txMode=TxGain.P25;
     final ButtonSetup buttons;
     int timerPhase=1;
     boolean nextPhone,nextHeadset;
     private int outputOrigin=DEVICE,audioOrigin=AUDIO;
-    static final String[] TITLES={"Settings","Recording & transcripts","QRZ Logbook","Sound","Push to talk","Audio tests","Caller compass","Audio device","Speaker boost","Stop audio","Switch audio","Transmit timer","On-screen PTT","Device buttons","Assign button","Reset buttons","Display time","Radio notifications","Bluetooth PTT","DMR networks","Favorite announcements","Transmit gain","Transmit level","Time & temperature","Preferred names","Interface size","Talk permit tone","Motorola handset"};
+    static final String[] TITLES={"Settings","Recording & transcripts","QRZ Logbook","Sound","Push to talk","Audio tests","Caller compass","Audio device","Speaker boost","Stop audio","Switch audio","Transmit timer","On-screen PTT","Device buttons","Assign button","Reset buttons","Display time","Radio notifications","Bluetooth PTT","DMR networks","Favorite announcements","Transmit gain","Transmit level","Time & temperature","Preferred names","Interface size","Talk permit tone","Motorola handset","Call sign & radio IDs"};
     SettingsPage(Main ui,int start){
         super(ui);
         m=ui;j=ui.journal;first=page=start;
@@ -370,12 +370,21 @@ final class SettingsPage extends TabPage {
             }
             note("Changes apply immediately in Conduit. Your Android text and display settings stay the same.");
             break;
-        case HOME:
-            section("Station");
+        case IDENTITY:
+            section("Operator");
             row("Call sign",m.station().isEmpty()?"Set up DMR, D-STAR, M17, System Fusion, P25 and NXDN":m.station(),()->{
                 if(m.master!=null){j.toast("Disconnect before changing your call sign");return;}m.identity();
             });
-            row("Favorites",m.groups.numbers.size()+" saved",m.groups::edit);
+            section("Radio IDs");
+            int stationId=m.p25Id();
+            row("DMR & P25 radio ID",m.station().isEmpty()?"Set your call sign first":stationId==0?"Choose an ID for "+m.station():m.station()+"  ·  "+stationId,
+                ()->offline(()->P25Setup.show(m,this::render)));
+            row("NXDN radio ID",m.nxdnId()==0?"Listen only":Integer.toString(m.nxdnId()),
+                ()->offline(()->P25Setup.show(m,this::render,true)));
+            break;
+        case HOME:
+            section("Station");
+            row("Call sign & radio IDs",m.station().isEmpty()?"Set up station":m.station(),()->open(IDENTITY));
             row("Preferred names","By call sign",()->open(NAMES));
             long savedCount=m.logins.values().stream().filter(Login::present).count();
             row("DMR networks",savedCount==0?"Set up a network":savedCount+(savedCount==1?" saved login":" saved logins"),()->open(NETWORKS));
@@ -384,11 +393,6 @@ final class SettingsPage extends TabPage {
             row("AllStarLink AppAuth",AslPortal.record(m,m.station()).isEmpty()?"Set up":"Login saved for "+m.station(),()->offline(()->AslSetup.show(m,this::render)));
             row("EchoLink",EchoSetup.record(m).isEmpty()?"Set up":"Login saved for "+m.station(),()->offline(()->EchoSetup.show(m,this::render)));
             row("IAX Direct","Node login",()->offline(()->IaxSetup.show(m,m.groups.selected,this::render)));
-            int stationId=m.p25Id();
-            row("DMR & P25 radio ID",m.station().isEmpty()?"Set your call sign first":stationId==0?"Choose an ID for "+m.station():m.station()+"  ·  "+stationId,
-                ()->offline(()->P25Setup.show(m,this::render)));
-            row("NXDN radio ID",m.nxdnId()==0?"Listen only":Integer.toString(m.nxdnId()),
-                ()->offline(()->P25Setup.show(m,this::render,true)));
             section("Radio");
             item("RadioID lookup","Look up DMR and P25 IDs online. Match NXDN IDs locally using the Pi-Star list.",j.directory(),()->{
                 toggle("liveDirectory",!j.directory());

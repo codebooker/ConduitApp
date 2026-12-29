@@ -2,6 +2,16 @@ import Foundation
 
 @main struct CallerPingCheck {
   @MainActor static func main() async {
+    for term in ["call sign", "DMR ID", "P25 radio ID", "NXDN ID", "callsign"] {
+      let filter = SettingsFilter(term)
+      precondition(filter.includes("Station") && filter.matches("Call sign & radio IDs"))
+    }
+    precondition(SettingsFilter("BrandMeister master").matches("DMR networks"))
+    precondition(SettingsFilter("HamDB").matches("Caller compass"))
+    precondition(SettingsFilter("IAX node").matches("IAX Direct"))
+    precondition(SettingsFilter("radio notifications").matches("Live Activity"))
+    precondition(SettingsFilter("Favorites").empty)
+    print("PASS station settings search")
     var ping = RadioDeadline.ServerPing()
     let base: UInt64 = 50_000_000_000
     let ms: UInt64 = 1_000_000

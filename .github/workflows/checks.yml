@@ -56,7 +56,7 @@ jobs:
         with: {persist-credentials: false}
       - name: Check Swift caller resolution and ping timing
         run: |
-          swiftc -enable-bare-slash-regex Source/{RadioDirectory,RadioDeadline,CityMap,Maidenhead}.swift \
+          swiftc -enable-bare-slash-regex Source/{RadioDirectory,RadioDeadline,CityMap,Maidenhead,SettingsFilter}.swift \
             ../ci/CallerPingCheck.swift -o "$RUNNER_TEMP/caller-check"
           "$RUNNER_TEMP/caller-check"
       - name: Build simulator dependencies

@@ -457,7 +457,7 @@ public class Main extends Activity{
             else loginFor(n).connect(this,false,n);
         }catch(Login.StationMismatch|Destination.OwnId e){
             switching=false;notice();dial.failed(e.getMessage());
-        }catch(Exception e){switching=false;notice();dial.failed(Destination.echoLink(n)?"Check Settings → EchoLink":Destination.node(n)?"Check Settings → AllStarLink Node":Destination.asl(n)?"Check Settings → AllStarLink":Destination.iax(n)?"Check Settings → IAX Direct":Destination.nxdn(n)?"Check NXDN talkgroup":Destination.p25(n)?"Check Settings → DMR & P25 radio ID":Destination.ysf(n)?"Check YSF reflector":Destination.m17(n)?"Check M17 reflector and module":n<0?"Check D-STAR destination":"Check Settings → DMR networks → "+Destination.network(n).label);}
+        }catch(Exception e){switching=false;notice();dial.failed(Destination.echoLink(n)?"Check Settings → EchoLink":Destination.node(n)?"Check Settings → AllStarLink Node":Destination.asl(n)?"Check Settings → AllStarLink":Destination.iax(n)?"Check Settings → IAX Direct":Destination.nxdn(n)?"Check NXDN talkgroup":Destination.p25(n)?"Check Settings → Call sign & radio IDs → DMR & P25 radio ID":Destination.ysf(n)?"Check YSF reflector":Destination.m17(n)?"Check M17 reflector and module":n<0?"Check D-STAR destination":"Check Settings → DMR networks → "+Destination.network(n).label);}
     }
     Parrot echo=new Parrot(this);
     Button test;

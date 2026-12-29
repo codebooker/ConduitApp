@@ -168,7 +168,7 @@ struct CompassSettings: View {
   @AppStorage("callerEvery") var every = false
   @AppStorage("bearingEnabled") var enabled = false
   @AppStorage("homeGrid") var home = ""
-  @AppStorage("bearingLookup") var lookup = false
+  @AppStorage("bearingLookup") var lookup = true
   @AppStorage("bearingMiles") var miles = true
   @AppStorage("bearingDuration") var duration = 4
   var body: some View {

@@ -41,6 +41,7 @@ struct IAXSettings: View {
   @Environment(\.dismiss) var dismiss
   @ObservedObject var radio: Console
   @State private var node: IAXNode
+  @State private var number = ""
   @State private var error = ""
   private let call: String
   init(_ radio: Console) {
@@ -51,26 +52,44 @@ struct IAXSettings: View {
   var body: some View {
     NavigationStack {
       Form {
-        Section("IAX Direct · " + node.number) {
-          LabeledContent("Station", value: call)
-          TextField("Server name, IPv4 or IPv6", text: $node.host).keyboardType(.URL)
-          TextField("UDP port", text: $node.port).keyboardType(.numberPad)
-          TextField("Username", text: $node.user)
-          SecureField("Node password", text: $node.password)
-          TextField("Extension", text: $node.ext)
-          TextField("Context (optional)", text: $node.context)
-        }.autocorrectionDisabled().textInputAutocapitalization(.never)
-        Text(
-          "Use the details supplied by this node’s operator. Enter the port separately, including for IPv6. Changing the server or username clears the password. Save stores this connection in Keychain. Voice is unencrypted."
-        ).font(.footnote)
+        if node.number.isEmpty {
+          Section("Node login") {
+            TextField("Node number", text: $number).keyboardType(.numberPad)
+            Button("Continue") {
+              node = IAXNode.load(number, call)
+              error = ""
+            }.disabled(number.wholeMatch(of: /[1-9][0-9]{0,6}/) == nil)
+            Text("Save a login here, then select the node in Direct Tune or Favorites.").font(.footnote)
+          }
+        } else {
+          Section("IAX Direct · " + node.number) {
+            Button("Change node") {
+              number = node.number
+              node = IAXNode(number: "")
+              error = ""
+            }
+            LabeledContent("Station", value: call)
+            TextField("Server name, IPv4 or IPv6", text: $node.host).keyboardType(.URL)
+            TextField("UDP port", text: $node.port).keyboardType(.numberPad)
+            TextField("Username", text: $node.user)
+            SecureField("Node password", text: $node.password)
+            TextField("Extension", text: $node.ext)
+            TextField("Context (optional)", text: $node.context)
+          }.autocorrectionDisabled().textInputAutocapitalization(.never)
+          Text(
+            "Use the details supplied by this node’s operator. Enter the port separately, including for IPv6. Changing the server or username clears the password. Save stores this connection in Keychain. Voice is unencrypted."
+          ).font(.footnote)
+        }
         if !error.isEmpty { Text(error).foregroundStyle(.orange) }
       }.navigationTitle("IAX Direct").navigationBarTitleDisplayMode(.inline)
-        .onChange(of: [node.host, node.port, node.user]) { _, _ in node.password = "" }
+        .onChange(of: [node.number, node.host, node.port, node.user]) { old, new in
+          if old.first == new.first { node.password = "" }
+        }
         .toolbar {
           ToolbarItem(placement: .cancellationAction) { Button("Cancel") { dismiss() } }
           ToolbarItem(placement: .confirmationAction) {
             Button("Save") {
-              guard radio.station.call == call, radio.station.iax?.number == node.number,
+              guard radio.station.call == call, !node.number.isEmpty,
                 !radio.pending, !radio.connected, !radio.held
               else { return }
               var node = self.node
@@ -84,9 +103,9 @@ struct IAXSettings: View {
                 error = "Unable to save in Keychain."
                 return
               }
-              radio.station.iax = node
+              if radio.station.iax?.number == node.number { radio.station.iax = node }
               dismiss()
-            }
+            }.disabled(node.number.isEmpty)
           }
         }
     }

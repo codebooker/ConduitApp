@@ -108,7 +108,7 @@ struct Desk: View {
   @AppStorage("callerGlobe") private var callerGlobe = false
   @AppStorage("callerEvery") private var callerEvery = false
   @AppStorage("bearingEnabled") private var bearingEnabled = false
-  @AppStorage("bearingLookup") private var bearingLookup = false
+  @AppStorage("bearingLookup") private var bearingLookup = true
   @AppStorage("bearingDuration") private var bearingDuration = 4
   @AppStorage("homeGrid") private var homeGrid = ""
   private var bearing: BearingRequest? {
@@ -1257,7 +1257,7 @@ struct Desk: View {
       }.disabled(radio.held)
       NavigationLink("Identify my PTT key") { LearnPTTKey(selection: keyboardChoice) }.disabled(radio.held)
       Text("For wired or Bluetooth devices that send a keyboard function key. On Home, hold the key to talk and release to listen. Try Offline voice test first.").font(.footnote)
-    }.navigationTitle("Device buttons")
+    }.navigationTitle("Keyboard PTT")
   }
   private var buttonOptions: some View {
     options("Push to talk") {
@@ -1292,7 +1292,7 @@ struct Desk: View {
           RadioRow("Bluetooth PTT", "TID-MIC or AINA Smart Button")
         }.disabled(radio.held)
         NavigationLink { keyOptions } label: {
-          RadioRow("Device buttons", keyboardPTT == 0 ? "Assign a PTT key" : "F\(keyboardPTT)")
+          RadioRow("Keyboard PTT", keyboardPTT == 0 ? "Assign a PTT key" : "F\(keyboardPTT)")
         }
       }
       RadioGroup("While transmitting") {
@@ -1359,7 +1359,7 @@ struct Desk: View {
     }
   }
   private var notifications: some View {
-    options("Radio notifications") {
+    options("Live Activity") {
       RadioGroup("Privacy") {
         RadioToggle(title: "Live Activity", detail: "Show the caller and destination on the Lock Screen, Dynamic Island and paired Apple Watch.", enabled: $showActivity)
         if showActivity {
@@ -1379,7 +1379,7 @@ struct Desk: View {
         RadioToggle(title: "System Fusion first names", detail: "Match call signs on RadioID", enabled: $ysfNames)
         RadioToggle(title: "M17 first names", detail: "Match call signs on RadioID", enabled: $m17Names)
       }
-      Text("DMR and P25 send caller IDs to RadioID.net. D-STAR, System Fusion and M17 send call signs while Home is visible. See Radio notifications for locked-screen lookups. Results stay in memory until lookup is off or you close Conduit. NXDN downloads the directory while connected with Home visible.").foregroundStyle(radioMuted)
+      Text("DMR and P25 send caller IDs to RadioID.net. D-STAR, System Fusion and M17 send call signs while Home is visible. See Live Activity for locked-screen lookups. Results stay in memory until lookup is off or you close Conduit. NXDN downloads the directory while connected with Home visible.").foregroundStyle(radioMuted)
     }
   }
   private func stationRow(_ label: String, _ value: String) -> some View {
@@ -1393,10 +1393,7 @@ struct Desk: View {
   private func networkRow(_ title: String, _ type: RadioNetwork) -> some View {
     Button {
       if radio.station.call.isEmpty { show(.setup) }
-      else if type == .iax && radio.station.iax == nil {
-        show(.tune)
-        network = .iax
-      } else { editing = type }
+      else { editing = type }
     } label: {
       RadioRow(title, networkDetail(type))
     }.disabled(locked || radio.connected)
@@ -1413,13 +1410,8 @@ struct Desk: View {
   private var settingsFilter: SettingsFilter { SettingsFilter(settingsQuery) }
   private var stationGroup: some View {
     RadioGroup("Station") {
-      if settingsFilter.matches("Call sign") {
-        stationRow("Call sign", radio.station.call)
-      }
-      if settingsFilter.matches("Favorites") {
-        Button { editingFavorites = true; search = ""; page = 1 } label: {
-          RadioRow("Favorites", "\(book.favorites.count) saved")
-        }
+      if settingsFilter.matches("Call sign & radio IDs") {
+        stationRow("Call sign & radio IDs", radio.station.call)
       }
       if settingsFilter.matches("Preferred names") {
         NavigationLink { PersonalContacts(book: book) } label: { RadioRow("Preferred names", "By call sign") }
@@ -1438,12 +1430,6 @@ struct Desk: View {
       }
       if settingsFilter.matches("IAX Direct") {
         networkRow("IAX Direct", .iax)
-      }
-      if settingsFilter.matches("DMR & P25 radio ID") {
-        stationRow("DMR & P25 radio ID", radio.station.radioID.isEmpty ? "" : radio.station.call + "  ·  " + radio.station.radioID)
-      }
-      if settingsFilter.matches("NXDN radio ID") {
-        stationRow("NXDN radio ID", radio.station.nxdnID.isEmpty ? "Listen only" : radio.station.nxdnID)
       }
     }
   }
@@ -1468,9 +1454,9 @@ struct Desk: View {
           RadioRow("Push to talk", listenOnly ? "Listen only" : "Buttons and transmit timer")
         }
       }
-      if settingsFilter.matches("Radio notifications") {
-        NavigationLink { notifications.navigationTitle("Radio notifications") } label: {
-          RadioRow("Radio notifications")
+      if settingsFilter.matches("Live Activity") {
+        NavigationLink { notifications.navigationTitle("Live Activity") } label: {
+          RadioRow("Live Activity")
         }
       }
     }
@@ -1626,7 +1612,14 @@ struct Desk: View {
           Section("Operator") {
             TextField("Call sign", text: $draft.call).textInputAutocapitalization(.characters)
           }
-          Section("Shared DMR ID") {
+          .onChange(of: draft.call) { _, value in
+            refreshDraftLogin()
+            draft.nxdnID =
+              UserDefaults.standard.string(
+                forKey: "nx." + value.uppercased().trimmingCharacters(in: .whitespaces)) ?? ""
+          }
+          .onChange(of: draft.radioID) { _, _ in refreshDraftLogin() }
+          Section("DMR & P25 radio ID") {
             TextField("7-digit DMR ID", text: $draft.radioID).keyboardType(.numberPad)
           }
           if p == .setup {
@@ -1637,24 +1630,19 @@ struct Desk: View {
               ).font(.footnote)
             }
           }
-          Section("BrandMeister DMR") {
-            TextField("Master hostname", text: $draft.dmrHost).textInputAutocapitalization(.never)
-            SecureField("Hotspot security password", text: Binding(
-              get: { draft.secret },
-              set: { draft.secret = $0; passwordEdited = true }
-            ))
-            Text(
-              "Use the hotspot security password for your DMR ID. It’s saved in this device’s Keychain for the selected call sign, ID and master."
-            ).font(.footnote)
+          if p == .brandMeister || !welcomed || radio.station.call.isEmpty {
+            Section("BrandMeister DMR") {
+              BrandMeisterMasterPicker(host: $draft.dmrHost)
+              SecureField("Hotspot security password", text: Binding(
+                get: { draft.secret },
+                set: { draft.secret = $0; passwordEdited = true }
+              ))
+              Text(
+                "Use the hotspot security password for your DMR ID. It’s saved in this device’s Keychain for the selected call sign, ID and master."
+              ).font(.footnote)
+            }
+            .onChange(of: draft.dmrHost) { _, _ in refreshDraftLogin() }
           }
-          .onChange(of: draft.dmrHost) { _, _ in refreshDraftLogin() }
-          .onChange(of: draft.call) { _, value in
-            refreshDraftLogin()
-            draft.nxdnID =
-              UserDefaults.standard.string(
-                forKey: "nx." + value.uppercased().trimmingCharacters(in: .whitespaces)) ?? ""
-          }
-          .onChange(of: draft.radioID) { _, _ in refreshDraftLogin() }
           if !welcomed && p == .setup {
             Section {
               Toggle("Set mic level after saving", isOn: $calibrateOnSave)
@@ -1850,6 +1838,11 @@ struct Desk: View {
       }
       guard draft.radioID.isEmpty || (1_000_000...9_999_999).contains(draft.id) else {
         error = "Use a seven-digit DMR ID."
+        return
+      }
+      if (p == .brandMeister || !welcomed || radio.station.call.isEmpty),
+        draft.dmrHost.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty {
+        error = "Select a master server or enter a custom hostname."
         return
       }
       guard draft.secret.isEmpty || (!draft.radioID.isEmpty && !draft.dmrHost.isEmpty) else {

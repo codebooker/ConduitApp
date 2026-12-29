@@ -152,6 +152,7 @@ final class NetworkLogin extends Dialog {
         EditText group=homebrew?null:m.loginField(body,direct?"Direct contact":"Talkgroup","Number",2);
         if(!homebrew){
             server.setText(profileInfo!=null?profileInfo.endpoint:"3102.master.brandmeister.network");
+            BrandMeisterMaster.attach(m,body,server);
             group.setText(Integer.toString(Destination.number(target)));group.setEnabled(!direct);
         }
         key=m.loginField(body,homebrew?name+" network key":"Hotspot security password",homebrew?name+" key":"Password",129);

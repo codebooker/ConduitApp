@@ -115,10 +115,10 @@ final class Compass extends LinearLayout {
     }
     private void requestGrid(String station){
         var prefs=m.journal.prefs;
-        if(m.journal.gridLookups.paused(android.os.SystemClock.elapsedRealtime())||!prefs.getBoolean("hamdb",false)||!session.request(station,java.util.concurrent.TimeUnit.NANOSECONDS.toMillis(System.nanoTime()),cityDisplay))return;
+        if(m.journal.gridLookups.paused(android.os.SystemClock.elapsedRealtime())||!prefs.getBoolean("hamdb",true)||!session.request(station,java.util.concurrent.TimeUnit.NANOSECONDS.toMillis(System.nanoTime()),cityDisplay))return;
         int ticket=revision;
         if(!m.journal.gridLookups.offer(()->{
-            if(ticket!=revision||!prefs.getBoolean("bearing",false)||!prefs.getBoolean("hamdb",false))return;
+            if(ticket!=revision||!prefs.getBoolean("bearing",false)||!prefs.getBoolean("hamdb",true))return;
             try{
                 if(m.journal.gridLookups.paused(android.os.SystemClock.elapsedRealtime())){
                     m.runOnUiThread(()->{if(ticket==revision)session.retry(station);});
@@ -126,7 +126,7 @@ final class Compass extends LinearLayout {
                 }
                 String result=lookup(station,m);
                 if(!result.isEmpty())m.runOnUiThread(()->{
-                    if(ticket!=revision||m.compass!=this||!prefs.getBoolean("hamdb",false)||prefs.contains("grid."+station))return;
+                    if(ticket!=revision||m.compass!=this||!prefs.getBoolean("hamdb",true)||prefs.contains("grid."+station))return;
                     if(result.startsWith("~"))city(station,result);
                     else session.remember(station,result);
                     caller(station,result,true);
@@ -147,7 +147,7 @@ final class Compass extends LinearLayout {
         String station=call!=null&&Contact.valid(call)?call:"";
         String origin=m.localInfo.origin(),to=prefs.getString("grid."+station,transmitted);
         boolean located=Bearing.valid(origin)||prefs.getBoolean("callerGlobe",false);
-        if(!report&&to.isEmpty()&&prefs.getBoolean("hamdb",false)){
+        if(!report&&to.isEmpty()&&prefs.getBoolean("hamdb",true)){
             to=session.estimate(station);
             directory=!to.isEmpty();
         }
@@ -210,12 +210,12 @@ final class Compass extends LinearLayout {
         page.choice("Globe","Show a grid or an approximate city center",globe,()->page.toggle("callerGlobe",true));
         page.item("Every transmission",every?"Show each time a station speaks.":"Show once per station on each connection.",every,()->page.toggle("callerEvery",!every));
         page.section("Location and distance");
-        if(prefs.getBoolean("bearing",false)&&!home.isEmpty()&&!prefs.getBoolean("hamdb",false))
+        if(prefs.getBoolean("bearing",false)&&!home.isEmpty()&&!prefs.getBoolean("hamdb",true))
             page.note(globe?"The globe can also use city estimates from caller lookups.":"Only saved station grids"+(prefs.getBoolean("dprs",false)?" and D-STAR position reports":"")+" can show a location. Enable HamDB lookup for other callers.");
         m.localInfo.gridSettings(page);
         page.row(m.localInfo.autoGrid()?"Manual fallback grid":"My grid",manual.isEmpty()?"Enter a Maidenhead locator":manual,()->edit(page,null));
-        page.item("HamDB lookup","Send heard call signs to HamDB for missing grids. Directory locations are approximate.",prefs.getBoolean("hamdb",false),()->{
-            m.compass.reset();page.toggle("hamdb",!prefs.getBoolean("hamdb",false));
+        page.item("HamDB lookup","Send heard call signs to HamDB for missing grids. Directory locations are approximate.",prefs.getBoolean("hamdb",true),()->{
+            m.compass.reset();page.toggle("hamdb",!prefs.getBoolean("hamdb",true));
         });
         page.item("D-STAR positions","Use a caller’s GPS-A report for this call only. Saved grids take priority.",prefs.getBoolean("dprs",false),()->{
             if(m.compass.source.getVisibility()==VISIBLE)m.compass.dismissBearing();

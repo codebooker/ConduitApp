@@ -16,19 +16,16 @@ final class SettingsFilter {
     }
     private static String aliases(String label){
         switch(label){
-            case "Call sign":return "callsign station identity operator";
-            case "Favorites":return "saved channels destinations favourites";
+            case "Call sign & radio IDs":return "callsign station identity operator dmr id p25 id nxdn id radioid";
             case "Preferred names":return "nickname contacts aliases";
-            case "DMR networks":return "brandmeister brand meister bm tgif freedmr free dmr system x adn password hotspot security login";
+            case "DMR networks":return "master server country region brandmeister brand meister bm tgif freedmr free dmr system x adn password hotspot security login";
             case "AllStarLink Node":return "asl registered node login password";
             case "AllStarLink AppAuth":return "asl web transceiver wt login password";
             case "EchoLink":return "login password proxy";
             case "IAX Direct":return "iax2 node login password";
-            case "DMR & P25 radio ID":return "dmr id p25 id radioid";
-            case "NXDN radio ID":return "nxdn id";
             case "RadioID lookup":return "directory callsign caller names dmr nxdn p25 pi star first names d star ysf fusion m17";
             case "Radio meter":return "audio level rx stats packet loss gaps underruns dbfs ping latency dmr server rtt";
-            case "Caller compass":return "caller globe gps location map grid locator bearing distance direction every transmission";
+            case "Caller compass":return "hamdb ham db caller globe gps location map grid locator bearing distance direction every transmission";
             case "Sound":return "audio equalizer eq calibration microphone usb mic gain speaker headset headphones bluetooth volume automatic leveling level incoming voices too quiet playback lighter m17 transmit gain boost talk permit tone beep chirp";
             case "Push to talk":return "ptt receive only listen only rx lock transmit limit timer device buttons keyboard on screen bluetooth ble tid mic tidmic aina motorola handset pmmn4096b poc keys rocker";
             case "Radio notifications":return "alerts background lock screen notification";

@@ -31,7 +31,7 @@ struct HelpTopic: Identifiable {
   static let topics: [HelpTopic] = [
     .init(
       "Getting started", "Set up your station",
-      "Open Settings → Station → Call sign. Save your amateur call sign, then enter the IDs for the networks you use. You can return here later to add another ID. Disconnect before changing station details.",
+      "Open Settings → Station → Call sign & radio IDs. Save your amateur call sign, then enter the IDs for the networks you use. You can return here later to add another ID. Disconnect before changing station details.",
       "callsign setup license"),
     .init(
       "Getting started", "Set up your other device",
@@ -59,7 +59,7 @@ struct HelpTopic: Identifiable {
       "audio playback"),
     .init(
       "Networks", "BrandMeister DMR",
-      "Go to Settings → Station → DMR networks → BrandMeister DMR. Enter your seven-digit DMR ID, master hostname and hotspot security password. Use the hotspot password for your ID, which can differ from your website login. If authentication times out, check connectivity and retry before changing the password.",
+      "Go to Settings → Station → DMR networks → BrandMeister DMR. Enter your seven-digit DMR ID, choose a nearby master by country and number, then enter your hotspot security password. Choose Custom hostname for an unlisted master. Use the hotspot password for your ID, which can differ from your website login. If authentication times out, check connectivity and retry before changing the password.",
       "bm 3102"),
     .init(
       "Networks", "TGIF, FreeDMR, System X and ADN",
@@ -103,7 +103,7 @@ struct HelpTopic: Identifiable {
     ),
     .init(
       "Networks", "IAX Direct",
-      "Tune to the node and tap Connect. Enter the login supplied by that node’s operator. Use a server name, IPv4 address or IPv6 address and enter the UDP port separately. For a node on your Wi-Fi, allow Local Network access for Conduit in Settings. To change the login later, tune to the node and open Settings → Station.",
+      "Tune to the node and tap Connect. Enter the login supplied by that node’s operator. Use a server name, IPv4 address or IPv6 address and enter the UDP port separately. For a node on your Wi-Fi, allow Local Network access for Conduit in Settings. To save or edit a login without tuning, open Settings → Station → IAX Direct and enter the node number.",
       "iax2"),
     .init(
       "Audio and controls", "Echo tests and Parrot",
@@ -135,7 +135,7 @@ struct HelpTopic: Identifiable {
     ),
     .init(
       "Audio and controls", "PTT buttons",
-      "Open Settings → Radio → Push to talk. Use Bluetooth PTT for TID-MIC or AINA, or Device buttons → Identify my PTT key for an accessory that sends a keyboard function key. Under On-screen PTT, Auto brings the talk button back when the last physical button disconnects. Choose Always show to keep it visible or Hide for physical controls only. Test offline first.",
+      "Open Settings → Radio → Push to talk. Use Bluetooth PTT for TID-MIC or AINA, or Keyboard PTT → Identify my PTT key for an accessory that sends a keyboard function key. Under On-screen PTT, Auto brings the talk button back when the last physical button disconnects. Choose Always show to keep it visible or Hide for physical controls only. Test offline first.",
       "external keyboard"),
     .init(
       "Audio and controls", "Transmit timer",
@@ -143,7 +143,7 @@ struct HelpTopic: Identifiable {
       "countdown"),
     .init(
       "Audio and controls", "Lock Screen and interruptions",
-      "Turn on Live Activity in Settings → Radio → Radio notifications. It shows the caller during speech and the destination between calls. If audio stays paused after a phone call, return to Home and tap Resume audio. Press PTT again to talk.",
+      "Turn on Live Activity in Settings → Radio → Live Activity. It shows the caller during speech and the destination between calls. If audio stays paused after a phone call, return to Home and tap Resume audio. Press PTT again to talk.",
       "background dynamic island"),
     .init(
       "Callers and maps", "Caller names and RadioID",
@@ -155,7 +155,7 @@ struct HelpTopic: Identifiable {
       "alias contact"),
     .init(
       "Callers and maps", "Caller compass",
-      "In Settings → Radio → Caller compass, enable the compass and set My grid manually or use GPS once. Add a station grid or enable HamDB lookup. Numeric callers also need a call sign. Choose Compass or Globe. Turn on Every transmission to show each call. Otherwise each station appears once per connection. Globe needs only the caller’s grid.",
+      "In Settings → Radio → Caller compass, enable the compass and set My grid manually or use GPS once. Saved grids take priority. HamDB lookup is on by default for missing grids. Numeric callers also need a call sign. Choose Compass or Globe. Turn on Every transmission to show each call. Otherwise each station appears once per connection. Globe needs only the caller’s grid.",
       "maidenhead location"),
     .init(
       "Callers and maps", "Contact globe",

@@ -30,7 +30,7 @@ struct WristState: Codable, Equatable {
   }
   var offlineHint: String {
     activityDisabled == true
-      ? "On iPhone, turn on Live Activity in Radio notifications."
+      ? "On iPhone, turn on Live Activity in Settings → Live Activity."
       : "Connect to a channel in Conduit on your iPhone."
   }
 
