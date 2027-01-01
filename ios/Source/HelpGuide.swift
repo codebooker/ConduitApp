@@ -119,7 +119,7 @@ struct HelpTopic: Identifiable {
       "chirp beep push to talk"),
     .init(
       "Audio and controls", "Volume and transmit gain",
-      "Under Settings → Radio → Sound, turn on Level incoming voices to balance speakers. If other people say you’re loud, lower Transmit gain for that mode. The default is −12 dB. After a voice test, see Settings → Tools → Audio tests → Last voice peaks. Aim for −15 dBFS or lower before encoding. If your speech sounds muffled, compare a test with Reduce mic noise off.",
+      "Under Settings → Radio → Sound, turn on Level incoming voices to balance speakers. Choose Auto or use Target peak to set the playback ceiling in dBFS. The RX meter shows the original level. If other people say you’re loud, lower Transmit gain for that mode. The default is −12 dB. After a voice test, see Settings → Tools → Audio tests → Last voice peaks. Aim for −15 dBFS or lower before encoding. If your speech sounds muffled, compare a test with Reduce mic noise off.",
       "quiet microphone"),
     .init(
       "Audio and controls", "Headset or built-in speaker",
@@ -137,6 +137,10 @@ struct HelpTopic: Identifiable {
       "Audio and controls", "PTT buttons",
       "Open Settings → Radio → Push to talk. Use Bluetooth PTT for TID-MIC or AINA, or Keyboard PTT → Identify my PTT key for an accessory that sends a keyboard function key. Under On-screen PTT, Auto brings the talk button back when the last physical button disconnects. Choose Always show to keep it visible or Hide for physical controls only. Test offline first.",
       "external keyboard"),
+    .init(
+      "Audio and controls", "Time & temperature",
+      "Open Settings → Radio → Push to talk → Time & temperature. Turn on Local time to see your clock above the TX meter while talking. Local temperature uses approximate location while Conduit is open. Choose Fahrenheit or Celsius and check the preview here before transmitting.",
+      "weather clock degrees local temperature"),
     .init(
       "Audio and controls", "Transmit timer",
       "Hold PTT while speaking and release to listen. The one-minute reminder gives you time to wrap up. Live calls have a three-minute safety stop. Leaving the app releases PTT.",
@@ -189,6 +193,10 @@ struct HelpTopic: Identifiable {
       "Logbook and recordings", "QRZ automatic uploads",
       "Tap Log on Home to save the caller immediately. Tap a name in Recently Heard to review the band or save a draft. Enable Send on Log caller to queue new saves for QRZ. QRZ needs a band. For internet contacts the default 70 cm is a placeholder. If a reply was lost, check QRZ for the contact before trying again.",
       "duplicate log band"),
+    .init(
+      "Logbook and recordings", "DigiQSL cards",
+      "In Settings → Logbook → DigiQSL, paste your personal token or scan a private code from Conduit on desktop. Enable logging, then optionally enable automatic cards. Log on Home sends the contact to each enabled service. Open the saved contact to request a card manually or refresh a queued card. DigiQSL uses its address on file for the recipient. Never share your token or QR code.",
+      "automatic qsl token"),
     .init(
       "Logbook and recordings", "World Radio League sync",
       "Open World Radio League Logbook, check your live API key, choose a book and enable Automatic sync. Conduit reads before sending new contacts and imports matching Conduit entries. Use Sync now to check on demand. Internet entries use 70 cm and 440 MHz placeholders.",

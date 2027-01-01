@@ -22,7 +22,15 @@ final class CallerDirectory {
     final Semaphore workers=new Semaphore(3);
     volatile int epoch;
     Source source=CallerDirectory::fetch;
-    CallerDirectory(Preferences prefs,Runnable changed){this.prefs=prefs;this.changed=changed;}
+    CallerDirectory(Preferences prefs,Runnable changed){
+        this.prefs=prefs;this.changed=changed;
+        // Keep the separate cache namespaces, but collapse old opt-outs.
+        for(String key:new String[]{"starNames","ysfNames","m17Names"}){
+            if(prefs.get(key,null)==null)continue;
+            if(!prefs.getBoolean(key,true))prefs.putBoolean("liveDirectory",false);
+            prefs.remove(key);
+        }
+    }
     static String type(QuickTune.Mode mode){
         return switch(mode){
             case DSTAR->"starNames";case M17->"m17Names";case YSF->"ysfNames";case NXDN->"nxdnNames";
@@ -30,7 +38,7 @@ final class CallerDirectory {
         };
     }
     static boolean numeric(String type){return type.equals("liveDirectory")||type.equals("nxdnNames");}
-    boolean enabled(Key k){return !k.type.isEmpty()&&prefs.getBoolean(k.type,true);}
+    boolean enabled(Key k){return !k.type.isEmpty()&&prefs.getBoolean(k.type.equals("nxdnNames")?"nxdnNames":"liveDirectory",true);}
     Preferences cache(Key k){return prefs.node("callerCache").node(k.type);}
     Match get(Key k){
         if(!enabled(k)||k.raw.length()>32||k.raw.isBlank())return null;

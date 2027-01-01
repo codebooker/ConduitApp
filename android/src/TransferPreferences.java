@@ -23,8 +23,11 @@ final class TransferPreferences {
     static TransferPreferences capture(Context c,String call,boolean phone){
         TransferPreferences p=new TransferPreferences();
         SharedPreferences j=c.getSharedPreferences("journal",0);
-        for(String k:FLAGS)p.flags.put(k,j.getBoolean(k,k.equals("hamdb")||k.equals("liveDirectory")||k.equals("starNames")||
-            k.equals("ysfNames")||k.equals("m17Names")||k.equals(NotificationText.SHOW)));
+        // Mirror one choice into the four original wire slots for older peers.
+        for(int i=0;i<FLAGS.length;i++){
+            String k=FLAGS[i];
+            p.flags.put(k,i<4?j.getBoolean("liveDirectory",true):j.getBoolean(k,k.equals("hamdb")||k.equals(NotificationText.SHOW)));
+        }
         p.band=j.getString("defaultBand",Bands.DEFAULT);
         p.grid=j.getString("homeGrid","");
         p.ptt=Controls.displayMode(c.getSharedPreferences("display",0));
@@ -52,6 +55,7 @@ final class TransferPreferences {
         check(!p.headset||p.phone);
         check(!p.auto||Qrz.hasBand(p.band));
         for(int i=0;i<FLAGS.length;i++)p.flags.put(FLAGS[i],(bits&(8<<i))!=0);
+        p.flags.put("liveDirectory",(bits & 0x78)==0x78);
         return p;
     }
     boolean enabled(String key){return Boolean.TRUE.equals(flags.get(key));}
@@ -62,7 +66,9 @@ final class TransferPreferences {
         boolean send=auto&&matchingKey&&QrzKey.has(c,call)&&Qrz.hasBand(band);
         if(!send||!band.equals(j.getString("defaultBand",Bands.DEFAULT)))QrzJob.disable(c);
         SharedPreferences.Editor e=j.edit().putString("defaultBand",band).putString("homeGrid",grid);
-        for(String k:FLAGS)e.putBoolean(k,enabled(k));
+        e.putBoolean("liveDirectory",enabled("liveDirectory"));
+        // Slots 1–3 are legacy per-mode aliases, never separate preferences.
+        for(int i=4;i<FLAGS.length;i++)e.putBoolean(FLAGS[i],enabled(FLAGS[i]));
         e.apply();
         c.getSharedPreferences("display",0).edit().putInt("ptt",ptt).apply();
         c.getSharedPreferences("globe."+call,0).edit().putBoolean("lookup",globe).apply();

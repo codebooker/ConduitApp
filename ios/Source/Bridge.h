@@ -9,6 +9,7 @@ void burst(uint32_t src,uint32_t dst,uint32_t stream,uint32_t seq,int end,const 
 void *rx_create(void);
 void *rx_create_lighter_m17(void);
 void rx_destroy(void *state);
+void rx_star_trim(void *state, const int16_t *input, int16_t *output);
 void rx_apply(void *state, int16_t *input, int16_t *output, uint8_t voiceMask, int concealed);
 void rx_m17_3200(void *state, int16_t *input, int16_t *output, uint8_t voiceMask);
 void rx_iax_run(void *state, int16_t *input, int16_t *output, int at, int count, int repaired);

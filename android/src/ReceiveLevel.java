@@ -2,6 +2,22 @@ package local.relay.voice;
 
 /** Per playback, before speaker boost. Processes 20 ms of decoded 8 kHz audio at a time. */
 final class ReceiveLevel {
+    static final int MIN_DB=-24,MAX_DB=-6,AUTO=0;
+    static int target(int db){return db>=MIN_DB&&db<=MAX_DB?db:AUTO;}
+    // The existing leveler shapes speech to a 7095-count peak. Scale that
+    // envelope, never normalize individual syllables or raise silent frames.
+    private double previousScale;
+    void targetPlayback(short[] samples,int db){
+        if(samples==null||samples.length==0||target(db)==AUTO){previousScale=0;return;}
+        int ceiling=(int)(32768*Math.pow(10,db/20.0));
+        int peak=7095;
+        for(short sample:samples)peak=Math.max(peak,Math.abs((int)sample));
+        double scale=(double)ceiling/peak;
+        double start=previousScale==0?scale:Math.min(previousScale,scale);
+        for(int i=0;i<samples.length;i++)
+            samples[i]=(short)Math.round(samples[i]*(start+(scale-start)*(i+1)/samples.length));
+        previousScale=scale;
+    }
     private final boolean lighterCodec2,highCodec2,lowCodec2;
     ReceiveLevel(){this(false);}
     ReceiveLevel(boolean lighterCodec2){this(lighterCodec2,false);}
@@ -354,6 +370,18 @@ final class ReceiveLevel {
             quiet=25;
             silentSamples=4*BLOCK;
         }
+    }
+    // Reserve up to 3 dB on loud D-STAR calls after leveling. Never boost
+    // quiet callers. Ease the cut in over a block and release over ~400 ms.
+    private double starTrim=1;
+    void starPlayback(short[] in,short[] out){
+        int peak=0;
+        for(short sample:in)peak=Math.max(peak,Math.abs((int)sample));
+        double target=1-.29*Math.max(0,Math.min(1,(peak-8200)/4500.0));
+        double next=target<starTrim?target:starTrim+.05*(target-starTrim);
+        for(int i=0;i<out.length;i++)
+            out[i]=(short)Math.round(out[i]*(starTrim+(next-starTrim)*(i+1)/out.length));
+        starTrim=next;
     }
     short[] apply(short[] input){return apply(input,0);}
     short[] apply(short[] input,int voiceMask){

@@ -213,6 +213,9 @@ struct Contact: Codable, Identifiable {
   var wrlStatus: String?
   var qrzQueue: UUID?
   var wrlQueue: UUID?
+  var digiQueue: UUID?
+  var digiStatus: String?
+  var digiSendID: String?
   func covers(_ other: Contact) -> Bool {
     call == other.call && stationCall == other.stationCall && destination == other.destination
       && abs(when.timeIntervalSince(other.when)) < 600

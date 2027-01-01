@@ -463,7 +463,7 @@ final class Audio implements AutoCloseable {
                     short[] audible=playback.stage(pcm);
                     if(!playback.replay&&call.recording!=null)call.recording.add(audible);
                 }
-                short[] pcm=Speaker.voice(playback.pending,builtInSpeaker(),boost);
+                short[] pcm=Speaker.voice(playback.pending,playback.activeTarget==0&&builtInSpeaker(),boost);
                 do{
                     int n=sink.write(pcm,playback.offset);
                     if(n==0)break; // Expired during the final route check or write retry.
@@ -479,7 +479,7 @@ final class Audio implements AutoCloseable {
             short[] tail=playback.finishP25();
             if(tail!=null){
                 check(true);
-                tail=Speaker.voice(tail,builtInSpeaker(),boost);
+                tail=Speaker.voice(tail,playback.activeTarget==0&&builtInSpeaker(),boost);
                 for(int at=0;at<tail.length;){
                     int n=sink.write(tail,at);
                     if(n<=0)break;

@@ -59,6 +59,7 @@ struct ContactCard: View {
           .foregroundStyle(draft || row.qrzLabel == "Check QRZ" ? Color.orange : mint)
         Text("›").foregroundStyle(mint)
       }
+      if !draft, let state = row.digiStatus { Text("DigiQSL · " + state).foregroundStyle(radioMuted) }
       Text(row.channelLabel).foregroundStyle(Color(red: 0.54, green: 0.8, blue: 1))
       ViewThatFits(in: .horizontal) {
         HStack {

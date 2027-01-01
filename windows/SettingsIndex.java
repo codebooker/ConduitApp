@@ -89,6 +89,7 @@ final class SettingsIndex extends JPanel {
         group("Logbook");
         row("Recording & transcripts","Saved audio and Whisper models",()->select("Recording & transcripts"));
         row("QRZ Logbook","Key, default band and manual logging",()->select("Logbooks"));
+        row("DigiQSL","API token, QR code and automatic QSL cards",ui.books.digi::showSettings);
         row("World Radio League Logbook","Choose a logbook, review contacts or sync",()->select("Logbooks"));
         row("Export logbook","Confirmed contacts · CSV, ADIF or LoTW ADIF",ui.contacts::export);
         group("Tools");
@@ -308,6 +309,7 @@ final class SettingsIndex extends JPanel {
             {"USB, Bluetooth and HID switch PTT","Bluetooth PTT","Choose Find devices, select your controller or HID switch and choose Connect & test. Compatible PoC handsets expose a standard HID button. Release all buttons, tap just PTT and check its number. Enable button allows background use. If an enabled TID-MIC or AINA drops, Conduit retries that device. Choose Retest on Home, tap and release PTT here, then enable it again. Disconnect stops retries. Audio is separate."},
             {"Transmit timer and keyboard","Push to talk","Disconnect to change Listen only. Hold Space on Home. The one-minute warning is a reminder. New profiles stop at 180 seconds. Ctrl + Alt + Space is optional."},
             {"Offline tests and private echo","Audio tests","Focus Record and hold Space for five seconds of normal speech. Setup sets all gains near −15 dBFS on the first valid take. In Settings, try the equalizer and Preview gain, then save EQ only or apply to all modes. Each codec restarts the same sample. Choose private BrandMeister Parrot for echo. Public TG 9990 is a different destination."},
+            {"DigiQSL cards","Logbooks","Paste a personal token and select Log to DigiQSL. Automatic card requests are optional. Select a saved contact and click DigiQSL to request a card or check its status. Mobile QR code works offline for 60 seconds. Keep that code private."},
             {"QRZ and WRL","Logbooks","QRZ Send on Log caller only applies to new manual Home logs. Select a WRL logbook and review past contacts before syncing. Internet contacts use a placeholder band."},
             {"Device transfer","Settings","Open Tools → Device sync. Disconnect both radios and use the same private LAN. Scan the PC with your phone in either direction. Compare six digits. Credentials stay local."},
             {"Recording and transcription","Recording & transcripts","Record only where permitted. Received clips are limited to three minutes. Double-click a history row for caller options. Speech recognition runs locally."},

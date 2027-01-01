@@ -311,7 +311,7 @@ public final class Pocket extends Service {
             if(companion)return null;
             String id=String.valueOf(call.source);
             String peer=call.iax?client.target():call.station!=null?call.station.trim().toUpperCase(java.util.Locale.US):
-                call.nxdn&&writer.prefs.getBoolean("liveDirectory",true)?NxdnDirectory.current.display(id):
+                call.nxdn&&writer.prefs.getBoolean("nxdnNames",true)?NxdnDirectory.current.display(id):
                 DmrIdentity.display(id,client.target(),names,writer.prefs.getString("dmr."+id,""));
             if(!client.parrot&&!call.iax&&(call.station!=null||call.source!=client.id)&&!peer.isEmpty()&&!peer.equals(client.call)){
                 lastSource=call.source;lastStation=call.station;lastBegan=call.began;
@@ -690,6 +690,7 @@ public final class Pocket extends Service {
         source.away=held;
         if(replacing)held.takeSwitch(ui);
         held.rx.detach(held);ui.rx=new Incoming(ui,SystemClock::elapsedRealtime);
+        ui.rx.targetPeak=held.rx.targetPeak;
         held.watch.detach(service::paused,()->service.lost(held));
         ui.watch=new NetworkWatch(ui,Pocket::pathPower);
         held.talk.detach(held);ui.echo=new Parrot(ui);ui.held=ui.busy=false;

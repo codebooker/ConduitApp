@@ -19,9 +19,8 @@ public final class WindowsPingStatsTest {
         return null;
     }
     static void directorySwitches(Conduit app){
-        var names=new String[]{"RadioID lookup","D-STAR first names","System Fusion first names",
-            "M17 first names","NXDN "};
-        var keys=new String[]{"liveDirectory","starNames","ysfNames","m17Names","nxdnNames"};
+        var names=new String[]{"RadioID lookup","NXDN "};
+        var keys=new String[]{"liveDirectory","nxdnNames"};
         for(int i=0;i<keys.length;i++){
             assert find(app.radio,names[i]).isSelected():keys[i];
             app.prefs.putBoolean(keys[i],false);
@@ -31,7 +30,7 @@ public final class WindowsPingStatsTest {
             assert !find(reopened,names[i]).isSelected():keys[i];
             assert !reopened.directory.enabled(new CallerDirectory.Key(keys[i],"N0ABC"));
         }
-        System.out.println("PASS all five caller switches default on and preserve explicit off");
+        System.out.println("PASS both caller switches default on and preserve explicit off");
     }
     static void labels(Container parent,ArrayList<String> lines){
         for(Component child:parent.getComponents()){

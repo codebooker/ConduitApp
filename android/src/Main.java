@@ -28,6 +28,7 @@ public class Main extends Activity{
         if(deviceSync!=null)deviceSync.interrupt();
     }
     WrlPage wrlScan;
+    DigiPage digiScan;
     Journal journal;
     final TransmitInfo localInfo=new TransmitInfo(this);
     Compass compass;
@@ -782,6 +783,7 @@ public class Main extends Activity{
         controls=new Controls(this);Side.current=new java.lang.ref.WeakReference<>(this);
         boost=getSharedPreferences("audio",0).getInt("boost",Speaker.DEFAULT);
         if(boost<0||boost>=Speaker.DB.length)boost=Speaker.DEFAULT;
+        rx.targetPeak=ReceiveLevel.target(getSharedPreferences("audio",0).getInt("targetPeak",0));
         rx.p25Noise=getSharedPreferences("audio",0).getBoolean("p25Noise",true);
         levelReceived=getSharedPreferences("audio",0).getBoolean("levelReceived",true);
         dial.voice=getSharedPreferences("audio",0).getInt("favoriteVoice",Dial.MOTOROLA);
@@ -1138,6 +1140,14 @@ public class Main extends Activity{
         if(localInfo.permissionResult(r))return;
         if(r==BleButton.PAIRED_ACCESS){ble.pairedResult(results);return;}
         if(r==391){ble.permissionResult(results);return;}
+        if(r==485){
+            DigiPage page=digiScan;digiScan=null;
+            if(page!=null){
+                if(results.length>0&&results[0]==0)page.scan();
+                else{journal.toast("Allow camera access or paste the token.");page.show();}
+            }
+            return;
+        }
         if(r==484){
             WrlPage page=wrlScan;wrlScan=null;
             if(page!=null){

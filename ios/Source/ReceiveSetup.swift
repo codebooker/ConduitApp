@@ -503,7 +503,7 @@ struct ReceiveSetup: View {
         return
       }
     }
-    for service in LogService.allCases {
+    for service in [LogService.qrz, .wrl] {
       guard var a = (service == .qrz ? item.qrz : item.wrl) else { continue }
       a.automatic = service == .qrz ? sendQRZ : syncWRL
       guard LogVault.store(a, service, item.call, missing: true) else {

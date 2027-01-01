@@ -3,6 +3,12 @@ import UniformTypeIdentifiers
 
 @main struct ConduitApp: App {
   init() {
+    let prefs = UserDefaults.standard
+    let legacy = ["p25Directory", "starNames", "ysfNames", "m17Names"]
+    if legacy.contains(where: { prefs.object(forKey: $0) as? Bool == false }) {
+      prefs.set(false, forKey: "dmrDirectory")
+    }
+    for key in legacy { prefs.removeObject(forKey: key) }
     ParrotReport.clearPreviousLaunch()
     #if targetEnvironment(simulator)
       if CommandLine.arguments.contains("-txBench") {
@@ -128,18 +134,8 @@ struct Desk: View {
   @AppStorage("nxdnDirectory") private var nxdnDirectory = true
   private var directory: RadioDirectory { radio.station.nxdn ? nxNames : radioIDs }
   @AppStorage("dmrDirectory") private var dmrDirectory = true
-  @AppStorage("p25Directory") private var p25Directory = true
-  @AppStorage("starNames") private var starNames = true
-  @AppStorage("ysfNames") private var ysfNames = true
-  @AppStorage("m17Names") private var m17Names = true
   private var lookupEnabled: Bool {
-    let station = radio.station
-    if station.nxdn { return nxdnDirectory }
-    if station.p25 { return p25Directory }
-    if station.dmr { return dmrDirectory }
-    if station.fusion { return ysfNames }
-    if station.m17 { return m17Names }
-    return !station.linearVoice && starNames
+    radio.station.nxdn ? nxdnDirectory : (!radio.station.linearVoice && dmrDirectory)
   }
   @StateObject var book = Library()
   @AppStorage("licensed") var licensed = false
@@ -149,6 +145,9 @@ struct Desk: View {
   @AppStorage(TalkPermit.headsetKey) private var headsetTone: TalkPermit = .regular
   @AppStorage("outputRoute") private var outputRoute: AudioRoute = .phone
   @AppStorage("headsetReturn") private var headsetReturn = false
+  @StateObject private var localWeather = TransmitWeather()
+  @AppStorage("txClock") private var showLocalTime = false
+  @AppStorage("txWeather") private var showTemperature = false
   @AppStorage("flashWarning") private var flashWarning = true
   @AppStorage("micCleanup") private var micCleanup = false
   @AppStorage("showReceiveStats") var showReceiveStats = true
@@ -157,6 +156,7 @@ struct Desk: View {
   private var keyboardChoice: Binding<Int> {
     Binding(get: { keyboardPTT }, set: { savedKeyboardPTT = KeyboardPTT.selection($0) })
   }
+  @AppStorage("targetPeak") private var targetPeak = 0
   @AppStorage("levelReceived") var levelReceived = true
   @AppStorage("listenOnly") var listenOnly = true
   @AppStorage(AinaButton.lockedKey) private var lockedPTT = AinaButton.lockedDefault
@@ -420,6 +420,11 @@ struct Desk: View {
     { _, destination in
       activity.bind(radio, destination: destination, book: book, ids: radioIDs, nx: nxNames)
     }
+      .task(id: phase == .active && licensed && welcomed && showLocalTime && showTemperature) {
+        if phase == .active && licensed && welcomed && showLocalTime && showTemperature {
+          await localWeather.run()
+        }
+      }
       .task(id: bearing) { await compass.show(radio.recentCaller ? bearing : nil) }
       .task(id: roster) { await nxNames.apply(roster) }
       .task(id: caller) { await radioIDs.apply(caller) }
@@ -711,6 +716,9 @@ struct Desk: View {
           radio.p25Noise.toggle()
         }.font(.subheadline.weight(.semibold)).foregroundStyle(mint)
           .accessibilityHint("Toggle speaker noise reduction for an audio report")
+      }
+      if showLocalTime && radio.homeState.transmitting {
+        TransmitLocalLine(weather: localWeather)
       }
       VoiceMeter(meter: radio.meter, label: radio.homeState.meterLabel)
       if showReceiveStats && radio.connected {
@@ -1301,8 +1309,11 @@ struct Desk: View {
       }
       LabeledContent("Destination", value: row.destination)
       LabeledContent("Time (UTC)", value: row.when.ISO8601Format())
-      if let band = row.band { LabeledContent("Logbook band", value: LogBand.label(band)) }
+      if let band = current.band, !band.isEmpty { LabeledContent("Logbook band", value: LogBand.label(band)) }
       if let source = row.source { LabeledContent("Source", value: source) }
+      if book.logs.contains(where: { $0.id == current.id }) {
+        DigiContactView(row: current, call: radio.station.call, delivery: delivery, book: book)
+      }
       if let wrl = current.wrlStatus { LabeledContent("World Radio League", value: wrl) }
       if let status = current.qrzStatus {
         LabeledContent("QRZ", value: status)
@@ -1389,6 +1400,11 @@ struct Desk: View {
       }
       RadioGroup("While transmitting") {
         NavigationLink {
+          options("Time & temperature") { TransmitLocalOptions(weather: localWeather) }
+        } label: {
+          RadioRow("Time & temperature", !showLocalTime ? "Off" : showTemperature ? "Local time and temperature" : "Local time")
+        }
+        NavigationLink {
           options("Transmit timer") {
             RadioGroup("One-minute reminder") {
               RadioToggle(title: "Flash time warning", detail: "The timer turns red after 50 seconds. You can keep talking past a minute.", enabled: $flashWarning)
@@ -1440,6 +1456,21 @@ struct Desk: View {
             levelReceived = enabled
             radio.applyReceiveLevel(enabled)
           }))
+        if levelReceived {
+          HStack {
+            VStack(alignment: .leading) {
+              Text("Target peak").font(.callout.bold())
+              Text(targetPeak == 0 ? "Auto" : "\(targetPeak) dBFS").monospacedDigit().foregroundStyle(mint)
+            }
+            Spacer()
+            Stepper("Target peak", value: Binding(
+              get: { targetPeak == 0 ? -13 : targetPeak },
+              set: { targetPeak = $0 }), in: -24 ... -6)
+              .labelsHidden().accessibilityValue(targetPeak == 0 ? "Auto" : "\(targetPeak) dBFS")
+            Button("Auto") { targetPeak = 0 }.disabled(targetPeak == 0)
+              .frame(minWidth: 44, minHeight: 44)
+          }.padding(.horizontal, 12).padding(.vertical, 6)
+        }
         RadioToggle(title: "P25 noise reduction", detail: "Reduces background noise on incoming P25 calls. Tap the status on Home to turn it off for audio reports.", enabled: $radio.p25Noise)
         RadioToggle(title: "Lighter M17 voices", detail: "Reduce bass and soften sharp tones.", enabled: $m17Light)
         RadioToggle(title: "Reduce mic noise", detail: "Soften steady noise in longer pauses on your next press.", enabled: $micCleanup)
@@ -1460,19 +1491,6 @@ struct Desk: View {
         }
       }
       if showActivity, let issue = activity.issue { Text(issue).foregroundStyle(.orange) }
-    }
-  }
-  private var lookupOptions: some View {
-    options("RadioID lookup") {
-      RadioGroup("Look up callers") {
-        RadioToggle(title: "DMR", detail: "Look up DMR callers", enabled: $dmrDirectory)
-        RadioToggle(title: "P25", detail: "Look up P25 callers", enabled: $p25Directory)
-        RadioToggle(title: "NXDN", detail: "Match callers locally using the Pi-Star list.", enabled: $nxdnDirectory)
-        RadioToggle(title: "D-STAR first names", detail: "Match call signs on RadioID", enabled: $starNames)
-        RadioToggle(title: "System Fusion first names", detail: "Match call signs on RadioID", enabled: $ysfNames)
-        RadioToggle(title: "M17 first names", detail: "Match call signs on RadioID", enabled: $m17Names)
-      }
-      Text("DMR and P25 send caller IDs to RadioID.net. D-STAR, System Fusion and M17 send call signs while Home is visible. See Live Activity for locked-screen lookups. Results stay in memory until lookup is off or you close Conduit. NXDN downloads the directory while connected with Home visible.").foregroundStyle(radioMuted)
     }
   }
   private func stationRow(_ label: String, _ value: String) -> some View {
@@ -1529,7 +1547,10 @@ struct Desk: View {
   private var radioGroup: some View {
     RadioGroup("Radio") {
       if settingsFilter.matches("RadioID lookup") {
-        NavigationLink { lookupOptions.navigationTitle("RadioID lookup") } label: { RadioRow("RadioID lookup", "Look up DMR and P25 IDs online. Match NXDN IDs locally using the Pi-Star list.", state: dmrDirectory || p25Directory || nxdnDirectory || starNames || ysfNames || m17Names) }
+        RadioToggle(title: "RadioID lookup", detail: "Send DMR and P25 IDs or D-STAR, System Fusion and M17 call signs to RadioID.net for caller names.", enabled: $dmrDirectory)
+      }
+      if settingsFilter.matches("NXDN lookup") {
+        RadioToggle(title: "NXDN lookup", detail: "Match IDs locally using the Pi-Star list.", enabled: $nxdnDirectory)
       }
       if settingsFilter.matches("Radio meter") {
         RadioToggle(title: "Radio meter", detail: "Audio level, packet loss, underruns and DMR ping", enabled: $showReceiveStats)
@@ -1563,7 +1584,11 @@ struct Desk: View {
       }
       ForEach(LogService.allCases.filter { settingsFilter.matches($0.title) }) { service in
         NavigationLink {
-          LogSettings(service: service, call: radio.station.call, delivery: delivery, library: book)
+          if service == .digi {
+            DigiSettings(call: radio.station.call, delivery: delivery)
+          } else {
+            LogSettings(service: service, call: radio.station.call, delivery: delivery, library: book)
+          }
         } label: { RadioRow(service.title) }
       }
       if settingsFilter.matches("Export logbook") {
@@ -1902,6 +1927,7 @@ struct Desk: View {
       var parts = ["Logged " + call]
       if saved.qrzLabel != "Saved" { parts.append(saved.qrzLabel) }
       if saved.wrlQueue != nil || saved.wrlStatus != nil { parts.append(saved.wrlLabel) }
+      if saved.digiQueue != nil { parts.append("DigiQSL queued") }
       logReceipt = (UUID(), id, parts.joined(separator: "  ·  "))
     }
   }

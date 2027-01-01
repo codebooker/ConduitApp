@@ -1,11 +1,12 @@
 import Foundation
 
 enum LogService: String, Codable, CaseIterable, Identifiable {
-  case qrz, wrl
+  case qrz, wrl, digi
   var id: String { rawValue }
-  var title: String { self == .qrz ? "QRZ Logbook" : "World Radio League Logbook" }
+  var title: String { self == .digi ? "DigiQSL" : self == .qrz ? "QRZ Logbook" : "World Radio League Logbook" }
   func valid(_ key: String) -> Bool {
-    self == .qrz
+    if self == .digi { return key.wholeMatch(of: /[A-Za-z0-9._~+\/=\-]{12,1200}/) != nil }
+    return self == .qrz
       ? key.wholeMatch(of: /[A-Za-z0-9-]{12,100}/) != nil
       : key.wholeMatch(of: /wrl_live_[A-Za-z0-9._~+\/=\-]{3,1191}/) != nil
   }
@@ -14,6 +15,15 @@ struct LogAccount: Codable {
   var key: String
   var book: UUID?
   var name = ""
+  var sentReport: String?
+  var voiceReport: String { sentReport ?? "59" }
+  static let reports = (1...5).reversed().flatMap { r in (1...9).reversed().map { s in String(r) + String(s) } }
+  func digiRecord(_ adif: String) -> String {
+    let sentReport = voiceReport
+    guard Self.reports.contains(sentReport), adif.hasSuffix("<EOR>") else { return adif }
+    return String(adif.dropLast(5)) + "<RST_SENT:2>" + sentReport + "<EOR>"
+  }
+  var cards: Bool?
   var automatic = false
   var revision = UUID()
 }
@@ -25,7 +35,7 @@ struct WRLBook: Codable, Identifiable {
 enum LogProblem: String, Error {
   case access = "Check the API key and logbook access."
   case invalid = "Check the station, contact and destination."
-  case band = "A band is required for QRZ."
+  case band = "A band is required for upload."
   case response = "Incomplete response. Check the online logbook."
   case limited = "Rate limit reached. Try again later."
   case conflict = "Possible duplicate. Check the online entry."
@@ -33,6 +43,15 @@ enum LogProblem: String, Error {
   case storage = "Could not save delivery status."
 }
 extension Contact {
+  var needsDigiBand: Bool {
+    guard let band else { return true }
+    return band.isEmpty || !LogBand.options.contains(band)
+  }
+  mutating func fillDigiBand(_ choice: String) {
+    guard needsDigiBand, !choice.isEmpty, LogBand.options.contains(choice) else { return }
+    band = choice
+    if digiStatus == LogProblem.band.rawValue { digiStatus = nil }
+  }
   var logMode: String { LogCSV.mode(destination) }
   func eligible(for station: String) -> Bool {
     stationCall == station && PreferredName.key(station) == station
@@ -317,6 +336,94 @@ actor LogAPI {
     let remote = try JSONDecoder().decode(Envelope<WRLRow>.self, from: reply.body).data
     guard let match = remote.contact(station: station, book: book), row.sameQSO(match) else {
       throw LogProblem.conflict
+    }
+  }
+}
+
+extension LogAPI {
+  private func digi(_ key: String, path: String, body: [String: Any]? = nil) async throws -> [String: Any] {
+    guard LogService.digi.valid(key), let url = URL(string: "https://digiqsl.com/api/v1/" + path)
+    else { throw LogProblem.access }
+    var req = URLRequest(url: url)
+    req.setValue("Bearer " + key, forHTTPHeaderField: "Authorization")
+    req.setValue("application/json", forHTTPHeaderField: "Accept")
+    if let body {
+      req.httpMethod = "POST"
+      req.setValue("application/json", forHTTPHeaderField: "Content-Type")
+      req.httpBody = try JSONSerialization.data(withJSONObject: body)
+    }
+    let reply = try await request(req, .digi)
+    guard (200..<300).contains(reply.code),
+          let json = try JSONSerialization.jsonObject(with: reply.body) as? [String: Any],
+          json["success"] as? Bool == true, let data = json["data"] as? [String: Any]
+    else { throw LogProblem.response }
+    return data
+  }
+  func checkDigi(_ key: String, call: String) async throws {
+    let data = try await digi(key, path: "me")
+    guard !call.isEmpty, (data["callsign"] as? String)?.uppercased() == call else { throw LogProblem.access }
+  }
+  func digiContact(_ key: String, adif: String, card: Bool, id: String?) async throws -> (label: String, id: String?) {
+    if let id {
+      var path = "sends"
+      var label = "Status unavailable"
+      for _ in 0..<10 {
+        let data = try await digi(key, path: path)
+        guard let rows = data["sends"] as? [[String: Any]] else { throw LogProblem.response }
+        for row in rows where row["sendId"] as? String == id {
+          switch row["state"] as? String {
+          case "sent": label = "Card sent"
+          case "failed": label = "Card failed"
+          case "withdrawn": label = "Card withdrawn"
+          case "queued": label = "Card queued"
+          default: throw LogProblem.response
+          }
+        }
+        guard !rows.isEmpty, let cursor = data["nextCursor"] as? String, !cursor.isEmpty else { break }
+        path = "sends?cursor=" + escape(cursor)
+      }
+      guard label != "Status unavailable" else { throw LogProblem.response }
+      return (label, id)
+    }
+    let data = try await digi(key, path: "qsos", body: ["adif": adif, "send": card])
+    guard let rows = data["results"] as? [[String: Any]], rows.count == 1, let row = rows.first,
+          let status = row["status"] as? String else { throw LogProblem.response }
+    if status == "rejected" { throw LogProblem.invalid }
+    guard ["created", "duplicate"].contains(status), let qso = row["qsoId"] as? String, !qso.isEmpty
+    else { throw LogProblem.response }
+    guard card else { return ("Logged", nil) }
+    guard let send = row["send"] as? [String: Any] else { throw LogProblem.response }
+    if send["status"] as? String == "queued", let id = send["sendId"] as? String, !id.isEmpty {
+      return ("Card queued", id)
+    }
+    guard send["status"] as? String == "refused" else { throw LogProblem.response }
+    switch send["reason"] as? String {
+    case "noEmail": return ("Logged · no email on file", nil)
+    case "already_sent", "not_unsent": return ("Logged · already handled", nil)
+    case "no_own_background", "own_picture_missing", "card_not_saved", "OWN_BACKGROUND_REQUIRED", "CARD_REVIEW_REQUIRED":
+      return ("Logged · check card design", nil)
+    case "limit", "QSL_DAILY_QUOTA_EXCEEDED": return ("Logged · card limit reached", nil)
+    case "c18.send.card_needs": return ("Logged · missing contact field (check RST)", nil)
+    case "c18.send.missing_fields": return ("Logged · missing card field (check RST)", nil)
+    case "c18.send.missing_details": return ("Logged · missing card details", nil)
+    case "c18.send.card_power": return ("Logged · check station power", nil)
+    case "no_station": return ("Logged · set up a sender station", nil)
+    case "skip": return ("Logged · contact skipped by DigiQSL", nil)
+    case "suppressed": return ("Logged · email suppressed", nil)
+    case "noMailServer": return ("Logged · no recipient mail server", nil)
+    case "c18.send.no_mail_domain": return ("Logged · missing email domain", nil)
+    case "c18.email_format_invalid": return ("Logged · invalid email address", nil)
+    case "DESIGN_LOCKED": return ("Logged · design unavailable on this plan", nil)
+    case "DESIGN_UNAVAILABLE": return ("Logged · design unavailable", nil)
+    case "paused": return ("Logged · sending paused after bounces", nil)
+    case "failed": return ("Logged · send failed", nil)
+    case "c18.send.submit_failed": return ("Logged · submission failed", nil)
+    case "c18.send.queue_failed": return ("Logged · queue failed", nil)
+    case "c18.send.to_yourself": return ("Logged · cannot send to yourself", nil)
+    case "c18.send.placeholder_callsign": return ("Logged · placeholder call sign", nil)
+    case "request_cap": return ("Logged · request limit reached", nil)
+    case "same_card": return ("Logged · card covered by another entry", nil)
+    default: return ("Logged · check card in DigiQSL", nil)
     }
   }
 }

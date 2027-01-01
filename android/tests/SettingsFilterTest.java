@@ -7,6 +7,9 @@ final class SettingsFilterTest {
         assert new SettingsFilter("BrandMeister master").matches("DMR networks");
         assert new SettingsFilter("HamDB").matches("Caller compass");
         assert new SettingsFilter("IAX node").matches("IAX Direct");
+        for(String term:new String[]{"D-STAR","M17","System Fusion","first names","P25"})
+            assert new SettingsFilter(term).matches("RadioID lookup"):term;
+        assert new SettingsFilter("target peak").matches("Sound");
         System.out.println("PASS station settings search");
     }
 }

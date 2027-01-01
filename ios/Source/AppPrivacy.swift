@@ -12,10 +12,10 @@ Recordings and transcripts
 Optional call recordings and transcripts are stored on your device. Transcription downloads a speech model and processes audio locally. Check local rules and obtain permission before recording. You can delete saved recordings in Conduit.
 
 Location and lookups
-Conduit can use location to calculate a grid for the compass and globe. You can enter a grid manually. Directory and location lookups can send radio IDs or call signs to services such as RadioID and HamDB. Widgets and Live Activities can show station information on a locked device.
+Optional local temperature sends coordinates rounded to two decimal places to Open-Meteo while the app is open. The reading stays in memory. Conduit can use location to calculate a grid for the compass and globe. You can enter a grid manually. Directory and location lookups can send radio IDs or call signs to services such as RadioID and HamDB. Widgets and Live Activities can show station information on a locked device.
 
 Logbooks and device sync
-Your logbook is stored locally. When enabled, QRZ and World Radio League receive contact details using your account. Deleting local data does not erase copies held by other services. For device sync, use the camera to scan a setup code and compare the numbers on both devices. Transfers can include saved logins. Only approve devices you control.
+Your logbook is stored locally. When enabled, QRZ, World Radio League and DigiQSL receive contact details using your account. If you request a card, DigiQSL uses its address on file to contact the recipient. Deleting local data does not erase copies held by other services. For device sync, use the camera to scan a setup code and compare the numbers on both devices. Transfers can include saved logins. Only approve devices you control.
 
 Feedback
 Use TestFlight for private feedback. Remove passwords, API keys, setup codes and other private details from screenshots. Discord posts may be visible to the community.

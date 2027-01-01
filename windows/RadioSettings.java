@@ -27,20 +27,17 @@ final class RadioSettings extends JPanel {
         if(companion.isSelected()){app.station.listen.setSelected(true);app.station.listen.setEnabled(false);}
         rows.add(button("Transmit gain",app.transmitGain::open));rows.add(button("Sound",()->app.desk.settings.select("Sound")));
         rows.add(label("Caller information",18,MINT));rows.add(button("Preferred names",this::preferred));
-        rows.add(option("RadioID lookup · DMR and P25","liveDirectory",true));
-        rows.add(option("D-STAR first names","starNames",true));
-        rows.add(option("System Fusion first names","ysfNames",true));
-        rows.add(option("M17 first names","m17Names",true));
+        rows.add(option("RadioID lookup","liveDirectory",true));
         rows.add(option("NXDN · local Pi-Star list","nxdnNames",true));
         rows.add(button("Look up selected history row",()->app.journal.selected(this::heard)));
-        rows.add(new JLabel("<html>RadioID receives IDs or call signs.<br>NXDN uses a downloaded list.</html>"));rows.add(button("Home grid and globe",()->{app.desk.showPage(2);app.tabs.setSelectedComponent(app.contacts.globe);}));
+        rows.add(new JLabel("<html>RadioID receives DMR and P25 IDs or<br>D-STAR, Fusion and M17 call signs.</html>"));rows.add(button("Home grid and globe",()->{app.desk.showPage(2);app.tabs.setSelectedComponent(app.contacts.globe);}));
         meter=option("Radio meter","radioMeter",true);rows.add(meter);
         compass=option("Caller compass","bearing",true);rows.add(compass);rows.add(button("Caller compass settings",()->app.desk.face.configure()));
         miles=app.contacts.globe.miles;var units=new JCheckBox("Show distance in miles",miles.isSelected());
         units.addActionListener(e->{if(units.isSelected()!=miles.isSelected())miles.doClick();});
         miles.addActionListener(e->units.setSelected(miles.isSelected()));rows.add(units);
         words=option("Transcribe saved calls locally","autoWords",false);
-        rows.add(button("QRZ and WRL",()->app.desk.settings.setSelectedComponent(app.books)));
+        rows.add(button("Logbook services",()->app.desk.settings.setSelectedComponent(app.books)));
         var wrap=new JPanel(new BorderLayout());wrap.add(rows,BorderLayout.NORTH);
         var scroll=new JScrollPane(wrap);scroll.setBorder(null);scroll.getVerticalScrollBar().setUnitIncrement(16);add(scroll);
     }

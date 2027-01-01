@@ -82,6 +82,12 @@ Changes take effect on the next press. Hold Space while offline to test the sele
 
 ## Logging
 
+Settings → Logbook → DigiQSL checks a personal API token against the station call sign before saving it with Windows protection. Paste the token into Check token. Mobile QR code displays a pasted token locally for 60 seconds. Anyone who scans it can use the token. Keep it private. Device sync and logbook export exclude it.
+
+Log to DigiQSL on Home and automatic card requests are separate choices. Both start off. With logging enabled, pressing Log on Home saves locally and sends one entry to each enabled service. DigiQSL uses your default logbook and card design. The default RS sent is 59. Choose another report or Leave blank. A refused card can still leave the contact logged.
+
+For an existing contact, select its row and press DigiQSL. Choose Log only or Log and request card. If the band is missing, choose one for that contact only. Internet contact bands are placeholders. Press DigiQSL on a queued card to refresh its status. Check uncertain submissions on DigiQSL before retrying.
+
 Settings → Logbook → QRZ Logbook lets you verify and save the QRZ key for your station and pick the default band. Send on Log caller starts off. When enabled, the Home button shows the caller and QRZ band. Press it only for a contact you made. Hearing someone, importing, editing or replaying a contact never sends it to QRZ. Repeated contacts within ten minutes on the same destination are guarded. Check uncertain results on QRZ before retrying. Manual submissions are available in Logbook → Contacts.
 
 Choose a WRL logbook to connect. Send to WRL on Log caller checks WRL for an existing entry before sending each new internet contact saved from Home. This works independently of background sync. The Home button lists enabled services or says Local only. Sync now retrieves Conduit internet entries. Sync new WRL contacts also sends newly saved internet contacts and checks every 15 minutes while the app is open. Use Review past contacts to select older entries. WRL uses 70 cm / 440 MHz as placeholders. Imported contacts and external radio contacts are excluded from outgoing sync. Review failed and conflicting entries before retrying.

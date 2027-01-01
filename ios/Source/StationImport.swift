@@ -70,12 +70,11 @@ struct StationImport {
     guard let flags = permitFlags else { return [] }
     let mapping: [(Int,String,String)] = [
       (1,"globe." + call + ".lookup","HamDB for saved contacts"),
-      (3,"dmrDirectory","DMR caller lookup"), (4,"starNames","D-STAR first names"),
-      (5,"ysfNames","System Fusion first names"), (6,"m17Names","M17 first names"), (7,"bearingLookup","HamDB for callers"),
+      (3,"dmrDirectory","RadioID lookup"), (7,"bearingLookup","HamDB for callers"),
       (10,"radioActivity","Live Activity"), (14,"recordReceived","Record received calls"),
       (15,"autoWords","Automatic transcripts")
     ]
-    return mapping.map { ($0.1, $0.2, (flags & (1 << $0.0)) != 0) }
+    return mapping.map { ($0.1, $0.2, $0.0 == 3 ? (flags & 0x78) == 0x78 : (flags & (1 << $0.0)) != 0) }
   }
   private(set) var gains = [TransmitGain: Int]()
   func applySound(copyGains: Bool, to defaults: UserDefaults = .standard) {

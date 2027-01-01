@@ -852,7 +852,8 @@ final class Console: ObservableObject {
   }
   private func endTurn(flushSpeaker: Bool = false) {
     if flushSpeaker && station.p25 && !restartDecoder && connected && !paused && !muted && !skipping && !held && !needsPrime {
-      play(codec.finishP25())
+      let tail = codec.finishP25()
+      play(leveling?.targetPlayback(tail, db: playbackTarget) ?? tail)
     }
     clearSpeaker()
     rxStats.end()
@@ -2209,7 +2210,9 @@ final class Console: ObservableObject {
           // Keep the next 20 ms voicing hint for a post-loss M17 onset.
           let leveled = self.leveling?.playback(&pcm, mask: mask, concealed: concealed,
             highM17: self.station.m17 && b.count == 16, repairs: l.iaxRepairs,
-            p25Codec: self.station.p25 ? self.codec : nil, p25Noise: self.p25Noise)
+            p25Codec: self.station.p25 ? self.codec : nil, p25Noise: self.p25Noise,
+            dStar: !self.station.linearVoice && !self.station.halfRate && !self.station.m17 && !self.station.p25,
+            target: self.playbackTarget)
           mask >>= 2
           let block = leveled ?? pcm.map { Float($0) / 32768 }
           if self.statsEnabled && self.watchReply == nil {
@@ -2431,6 +2434,11 @@ final class Console: ObservableObject {
   private var watchPCM = Data()
   @Published var p25Noise = (UserDefaults.standard.object(forKey: "p25Noise") as? Bool ?? true) {
     didSet { UserDefaults.standard.set(p25Noise, forKey: "p25Noise") }
+  }
+  private var playbackTarget: Int {
+    guard watchReply == nil else { return 0 }
+    let db = UserDefaults.standard.integer(forKey: "targetPeak")
+    return (-24 ... -6).contains(db) ? db : 0
   }
   var levelIncoming: Bool { UserDefaults.standard.object(forKey: "levelReceived") as? Bool ?? true }
   private(set) var levelWatchReplay = false

@@ -39,6 +39,7 @@ public final class DesktopControls {
             {"Radio","Sound","Sound"},
             {"Radio","Push to talk","Push to talk"},
             {"Logbook","Recording & transcripts","Recording & transcripts"},
+            {"Logbook","DigiQSL","Logbooks"},
             {"Logbook","QRZ Logbook","Logbooks"},
             {"Logbook","World Radio League Logbook","Logbooks"},
             {"Support","Help","Help"},
@@ -50,9 +51,10 @@ public final class DesktopControls {
             click(settings.lists,path[1]);
             assert settings.current == settings.pages.get(path[2]) && settings.current.isVisible() : path[1];
             if (path[1].equals("Caller information")) {
-                String lookup = "RadioID lookup · DMR and P25";
-                for (String name : new String[]{lookup, "D-STAR first names", "System Fusion first names",
-                        "M17 first names", "NXDN · local Pi-Star list"}) {
+                String lookup = "RadioID lookup";
+                for (String name : new String[]{"D-STAR first names","System Fusion first names","M17 first names"})
+                    assert find(app.radio,name)==null;
+                for (String name : new String[]{lookup,"NXDN · local Pi-Star list"}) {
                     assert find(app.radio,name).isSelected() : name;
                 }
                 var call = new Journal.Entry("sample", "12:00", "1234567", "TG 91", 7, "");
@@ -62,6 +64,9 @@ public final class DesktopControls {
                 assert app.radio.display(call).equals("Alex · N0ABC");
                 for (boolean value : new boolean[]{false,true}) {
                     click(app.radio,lookup);
+                    for(String type:new String[]{"liveDirectory","starNames","ysfNames","m17Names"})
+                        assert directory.enabled(new CallerDirectory.Key(type,"N0ABC"))==value;
+                    assert directory.enabled(new CallerDirectory.Key("nxdnNames","12345"));
                     assert app.prefs.getBoolean("liveDirectory",!value) == value;
                     assert app.radio.display(call).equals(value ? "Alex · N0ABC" : call.caller());
                 }

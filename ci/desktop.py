@@ -21,7 +21,7 @@ with tempfile.TemporaryDirectory() as tmp:
     build = project / "build"
     classes = build / "classes"
     if platform == "macos":
-        files = list(Path("macos/src").glob("*.java")) + [Path("android/src/SpeechEQ.java")]
+        files = list(Path("macos/src").glob("*.java")) + [Path("android/src/SpeechEQ.java"),Path("android/src/DigiQsl.java"),Path("windows/DigiPanel.java")]
     else:
         # Follow the desktop source overlay in windows/build.ps1.
         package = work / "src/local/relay/voice"
@@ -43,9 +43,9 @@ with tempfile.TemporaryDirectory() as tmp:
         files.extend(Path("windows").glob("*.java"))
     jars = str(build / "jars/*")
     subprocess.run(["javac", "-encoding", "UTF-8", "-cp", jars, "-sourcepath", work / "src",
-                    "-d", classes, *files, "ci/DesktopControls.java", "ci/DmrPingTest.java",
+                    "-d", classes, *files, "ci/DesktopControls.java", "ci/DmrPingTest.java", "ci/DigiQslTest.java",
                     "windows/tests/CallerTest.java"], check=True)
-    for test in ("DmrPingTest", "CallerTest"):
+    for test in ("DmrPingTest", "CallerTest", "DigiQslTest"):
         subprocess.run(["java", "-ea", "-Djava.util.prefs.userRoot=" + tmp,
                         "-cp", str(classes) + os.pathsep + jars,
                         "local.relay.voice." + test], check=True, timeout=15)

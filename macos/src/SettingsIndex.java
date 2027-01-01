@@ -84,6 +84,7 @@ final class SettingsIndex extends JPanel {
         group("Logbook");
         row("Recording & transcripts","Saved audio and Whisper models",()->select("Recording & transcripts"));
         row("QRZ Logbook","Key, default band and manual logging",()->select("Logbooks"));
+        row("DigiQSL","API token, QR code and automatic QSL cards",ui.books.digi::showSettings);
         row("World Radio League Logbook","Choose a logbook, review contacts or sync",()->select("Logbooks"));
         row("Export logbook","Confirmed contacts · CSV, ADIF or LoTW ADIF",ui.contacts::export);
         group("Tools");
@@ -263,6 +264,7 @@ final class SettingsIndex extends JPanel {
             {"TID-MIC buttons and sound","Bluetooth PTT","Pair and test the PTT button here. In Sound choose the microphone and speaker separately. A working button does not select an audio route."},
             {"Transmit timer and keyboard","Push to talk","Disconnect to change Listen only. On Home, focus the talk button or click the hint above it, then hold Space. Space on another control operates that control. The one-minute warning is a reminder. New profiles stop at 180 seconds. Control + Option + Space is optional."},
             {"Offline tests and private echo","Audio tests","Hold Space on Record and speak normally for five seconds. Preview EQ, then apply the suggested gain for peaks near −15 dBFS. Changing codecs restarts the same sample. Choose private BrandMeister Parrot for echo. Public TG 9990 is a different destination."},
+            {"DigiQSL cards","Logbooks","Paste a personal token and select Log to DigiQSL. Automatic card requests are optional. Select a saved contact and click DigiQSL to request a card or check its status. Make mobile QR code works offline. Keep that code private."},
             {"QRZ and WRL","Logbooks","QRZ Send on Log caller only applies to new manual Home logs. Select a WRL logbook and review past contacts before syncing. Internet contacts use a placeholder band."},
             {"Device transfer","Settings","Open Tools → Device sync. Disconnect both radios and use the same private LAN. Scan the Mac with your phone in either direction. Compare six digits. Receiving a BrandMeister password and sharing logbook keys are optional."},
             {"Recording and transcription","Recording & transcripts","Record only where permitted. Received clips are limited to three minutes. Double-click a history row for caller options. Speech recognition runs locally."},

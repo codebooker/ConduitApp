@@ -7,12 +7,18 @@ if(!$jdk){$jdk=(Get-Item ../.git/build/jdk*/bin/javac.exe | Select-Object -First
 $classes=(Get-ChildItem build/classes-* -Directory | Where-Object {Test-Path "$($_.FullName)/earth.dat"} | Sort-Object LastWriteTime -Descending | Select-Object -First 1).FullName
 if(!$classes){throw 'Build the Windows app first'}
 $cp="$classes;build/jars/zxing.jar;build/jars/jsvg.jar;build/jars/flatlaf.jar;build/jars/json.jar;build/jars/gson.jar;build/tests"
-& "$jdk/bin/javac" -encoding UTF-8 -cp $cp -d build/tests tests/ParityAuditTest.java tests/GridLookupTest.java tests/LayoutCheck.java tests/PlaybackCheck.java tests/PresetSyncTest.java ../android/tests/DPlusReceiveTest.java ../android/tests/Loop.java ../android/tests/TgifTest.java ../android/tests/ReflectorIdleTest.java ../android/tests/DmrHeartbeatTest.java ../android/tests/NxdnDirectoryTest.java
+& "$jdk/bin/javac" -encoding UTF-8 -cp $cp -d build/tests tests/DigiQslTest.java tests/WindowsDigiTest.java tests/ParityAuditTest.java tests/GridLookupTest.java tests/LayoutCheck.java tests/PlaybackCheck.java tests/PresetSyncTest.java ../android/tests/DPlusReceiveTest.java ../android/tests/Loop.java ../android/tests/TgifTest.java ../android/tests/ReflectorIdleTest.java ../android/tests/DmrHeartbeatTest.java ../android/tests/NxdnDirectoryTest.java
 if($LASTEXITCODE){throw 'Review test compilation failed'}
+foreach($test in 'DigiQslTest','WindowsDigiTest'){
+    & "$jdk/bin/java" -ea '-Djava.library.path=build' '-Dconduit.layoutTest=true' -cp $cp "local.relay.voice.$test"
+    if($LASTEXITCODE){throw "Offline DigiQSL check failed at $test"}
+}
 if($InteractiveDesktop){
     # Requires a normal, unlocked Windows session that can give the two test windows focus.
-    & "$jdk/bin/javac" -encoding UTF-8 -cp $cp -d build/tests tests/BackgroundReply.java tests/WindowsSpeakerPathTest.java tests/WindowsBackgroundTest.java tests/WindowsSettingsSearchTest.java tests/WindowsRecordFocusTest.java tests/WindowsPingStatsTest.java
+    & "$jdk/bin/javac" -encoding UTF-8 -cp $cp -d build/tests tests/BackgroundReply.java tests/WindowsSpeakerPathTest.java tests/WindowsBackgroundTest.java tests/WindowsSettingsSearchTest.java tests/WindowsDigiDesktopTest.java tests/WindowsRecordFocusTest.java tests/WindowsPingStatsTest.java
     if($LASTEXITCODE){throw 'Interactive test compilation failed'}
+    & "$jdk/bin/java" -ea '-Djava.library.path=build' '-Dconduit.layoutTest=true' -cp $cp local.relay.voice.WindowsDigiDesktopTest
+    if($LASTEXITCODE){throw 'DigiQSL desktop layout failed'}
     & "$jdk/bin/java" -ea '-Djava.library.path=build' '-Dconduit.layoutTest=true' -cp $cp local.relay.voice.WindowsRecordFocusTest
     if($LASTEXITCODE){throw 'Offline audio recording focus failed'}
     & "$jdk/bin/java" -ea '-Djava.library.path=build' '-Dconduit.layoutTest=true' -cp $cp local.relay.voice.WindowsPingStatsTest

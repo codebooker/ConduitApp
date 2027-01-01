@@ -1252,6 +1252,19 @@ class ReceiveLevelTest {
         System.out.println("PASS "+cases+" split voice attacks, second frame opening peak "+peak);
     }
     public static void main(String[] args){
+        ReceiveLevel targetLevel=new ReceiveLevel();
+        for(int db:new int[]{-8,-24,-13,-6,0}){
+            short[] samples=wave(7095,2);
+            targetLevel.targetPlayback(samples,db);
+            int ceiling=db==0?7095:(int)(32768*Math.pow(10,db/20.0));
+            for(short x:samples)assert Math.abs((int)x)<=ceiling;
+            samples=new short[]{7095,-7095,0};
+            targetLevel.targetPlayback(samples,db);
+            assert samples[0]==ceiling&&samples[1]==-ceiling&&samples[2]==0;
+        }
+        short[] fullScale={Short.MIN_VALUE,Short.MAX_VALUE};
+        targetLevel.targetPlayback(fullScale,-8);
+        assert fullScale[0]==-13045&&fullScale[1]<=13045;
         sustainedReply();splitVoiceCrest();
         silentHalfAfterLoss();
         lowAfterLoss();bridgeHandover();

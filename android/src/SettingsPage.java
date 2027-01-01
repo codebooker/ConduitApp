@@ -84,6 +84,34 @@ final class SettingsPage extends TabPage {
     TextView note(String s){
         TextView t=text(s,16,m.muted,false);t.setLineSpacing(d(2),1);t.setPadding(d(5),d(12),d(5),0);body.addView(t);return t;
     }
+    private void targetControl(){
+        LinearLayout row=m.box(true);
+        row.setPadding(d(12),d(4),d(12),d(6));
+        TextView value=text("",16,m.white,true);
+        value.setAccessibilityLiveRegion(View.ACCESSIBILITY_LIVE_REGION_POLITE);
+        row.addView(value,new LinearLayout.LayoutParams(0,-2,1));
+        Button less=m.button("−",m.base,m.mint),more=m.button("+",m.base,m.mint),auto=m.button("Auto",m.base,m.mint);
+        less.setContentDescription("Lower target peak");more.setContentDescription("Raise target peak");
+        for(Button b:new Button[]{less,more,auto}){
+            b.setPadding(0,0,0,0);
+            row.addView(b,new LinearLayout.LayoutParams(d(b==auto?64:48),d(48)));
+        }
+        Runnable refresh=()->{
+            int db=m.rx.targetPeak;
+            value.setText("Target peak\n"+(db==0?"Auto":db+" dBFS"));
+            less.setEnabled(db!=ReceiveLevel.MIN_DB);more.setEnabled(db!=ReceiveLevel.MAX_DB);auto.setEnabled(db!=0);
+        };
+        View.OnClickListener change=v->{
+            int db=m.rx.targetPeak==0?-13:m.rx.targetPeak;
+            m.rx.targetPeak=v==auto?0:db+(v==more?1:-1);
+            m.getSharedPreferences("audio",0).edit().putInt("targetPeak",m.rx.targetPeak).apply();
+            refresh.run();
+        };
+        less.setOnClickListener(change);more.setOnClickListener(change);auto.setOnClickListener(change);
+        refresh.run();group.addView(row);
+        TextView hint=text("A fixed target bypasses speaker boost for calls. RX shows the original level.",14,m.muted,false);
+        hint.setPadding(d(12),0,d(12),d(8));group.addView(hint);
+    }
     void row(String label,String value,Runnable action){item(label,value,null,action);}
     void item(String label,String value,Boolean on,Runnable action){item(label,value,on,action,false);}
     void choice(String label,String value,boolean selected,Runnable action){item(label,value,selected,action,true);}
@@ -394,18 +422,12 @@ final class SettingsPage extends TabPage {
             row("EchoLink",EchoSetup.record(m).isEmpty()?"Set up":"Login saved for "+m.station(),()->offline(()->EchoSetup.show(m,this::render)));
             row("IAX Direct","Node login",()->offline(()->IaxSetup.show(m,m.groups.selected,this::render)));
             section("Radio");
-            item("RadioID lookup","Look up DMR and P25 IDs online. Match NXDN IDs locally using the Pi-Star list.",j.directory(),()->{
+            item("RadioID lookup","Send DMR and P25 IDs or D-STAR, System Fusion and M17 call signs to RadioID.net for caller names.",j.directory(),()->{
                 toggle("liveDirectory",!j.directory());
                 if(!j.directory())j.identities.clear();else j.refreshName();m.drawHistory();m.update();
             });
-            if(j.directory())item("D-STAR first names","Send heard call signs to RadioID for an exact match",j.starNames(),()->{
-                toggle("starNames",!j.starNames());j.refreshName();m.drawHistory();m.update();
-            });
-            if(j.directory())item("System Fusion first names","Send heard YSF call signs to RadioID for an exact match",j.namesFor("YSF "),()->{
-                toggle("ysfNames",!j.namesFor("YSF "));j.refreshName();m.drawHistory();m.update();
-            });
-            if(j.directory())item("M17 first names","Send heard M17 call signs to RadioID for an exact match",j.m17Names(),()->{
-                toggle("m17Names",!j.m17Names());j.refreshName();m.drawHistory();m.update();
+            item("NXDN lookup","Match IDs locally using the Pi-Star list.",j.nxDirectory(),()->{
+                toggle("nxdnNames",!j.nxDirectory());m.drawHistory();m.update();
             });
             item("Radio meter","Audio level, packet loss, underruns and DMR ping",j.prefs.getBoolean("radioMeter",true),()->{
                 toggle("radioMeter",!j.prefs.getBoolean("radioMeter",true));m.update();
@@ -419,6 +441,7 @@ final class SettingsPage extends TabPage {
             section("Logbook");
             row("Recording & transcripts",j.rec()?"Recording on":"Recording off",()->open(LOG));
             row("QRZ Logbook","Check subscriber access",()->open(QRZ));
+            row("DigiQSL",DigiPage.summary(m),()->new DigiPage(this).show());
             row("World Radio League Logbook",WrlSync.status(m),()->new WrlPage(this).show());
             row("Export logbook","CSV for spreadsheets, ADIF or LoTW",j::exports);
             section("Tools");
@@ -487,6 +510,7 @@ final class SettingsPage extends TabPage {
                 m.getSharedPreferences("audio",0).edit().putBoolean("levelReceived",m.levelReceived).apply();
                 render();
             });
+            if(m.levelReceived)targetControl();
             item("Lighter M17 voices","Reduce bass and soften sharp tones on the next call or replay",m.rx.lighterM17,()->{
                 m.rx.lighterM17=!m.rx.lighterM17;
                 m.getSharedPreferences("audio",0).edit().putBoolean("lighterM17",m.rx.lighterM17).apply();

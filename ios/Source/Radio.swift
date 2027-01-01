@@ -342,13 +342,26 @@ final class Codec {
 }
 
 final class ReceiveLevel {
+  private var previousScale: Float = 0
+  // Apply the same 7095-count reference as Android, after any P25 filtering.
+  func targetPlayback(_ input: [Float], db: Int) -> [Float] {
+    guard (-24 ... -6).contains(db), !input.isEmpty else { previousScale = 0; return input }
+    let ceiling = Float(Int(32768 * pow(10.0, Double(db) / 20))) / 32768
+    let peak = input.reduce(Float(7095) / 32768) { max($0, abs($1)) }
+    let scale = ceiling / peak
+    let start = previousScale == 0 ? scale : min(previousScale, scale)
+    previousScale = scale
+    return input.enumerated().map { i, sample in
+      sample * (start + (scale - start) * Float(i + 1) / Float(input.count))
+    }
+  }
   private let state: UnsafeMutableRawPointer?
   init(lighterM17: Bool = false) {
     state = lighterM17 ? rx_create_lighter_m17() : rx_create()
   }
   deinit { rx_destroy(state) }
   func playback(_ pcm: inout [Int16], mask: UInt8, concealed: Bool, highM17: Bool = false, repairs: [Range<Int>] = [],
-                p25Codec: Codec? = nil, p25Noise: Bool = false) -> [Float] {
+                p25Codec: Codec? = nil, p25Noise: Bool = false, dStar: Bool = false, target: Int = 0) -> [Float] {
     precondition(pcm.count == 160)
     var output = [Int16](repeating: 0, count: 160)
     if highM17 && !concealed && repairs.isEmpty {
@@ -366,7 +379,8 @@ final class ReceiveLevel {
       }
       if start < 160 { rx_iax_run(state, &pcm, &output, Int32(start), Int32(160 - start), 0) }
     }
+    if dStar && target == 0 { rx_star_trim(state, &pcm, &output) }
     p25Codec?.filterP25(&output, enabled: p25Noise)
-    return output.map { Float($0) / 32768 }
+    return targetPlayback(output.map { Float($0) / 32768 }, db: target)
   }
 }

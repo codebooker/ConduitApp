@@ -24,6 +24,8 @@ public class CallerTest {
                 assert directory.enabled(caller):key;
                 prefs.putBoolean(key,false);
                 assert !new CallerDirectory(prefs,()->{}).enabled(caller):key;
+                if(!key.equals("nxdnNames"))assert !directory.enabled(a);
+                prefs.remove("liveDirectory");
                 prefs.remove(key);
             }
             assert directory.enabled(a)&&directory.enabled(n);

@@ -54,9 +54,11 @@ jobs:
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
         with: {persist-credentials: false}
+      - name: Check DigiQSL with simulated responses
+        run: cd .. && bash ci/digi_check.sh
       - name: Check Swift caller resolution and ping timing
         run: |
-          swiftc -enable-bare-slash-regex Source/{RadioDirectory,RadioDeadline,CityMap,Maidenhead,SettingsFilter}.swift \
+          swiftc -enable-bare-slash-regex Source/{RadioDirectory,RadioDeadline,CityMap,Maidenhead,SettingsFilter,LocalTemperature}.swift \
             ../ci/CallerPingCheck.swift -o "$RUNNER_TEMP/caller-check"
           "$RUNNER_TEMP/caller-check"
       - name: Build simulator dependencies

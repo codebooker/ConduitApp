@@ -36,7 +36,7 @@ public final class ContactEarth extends AppWidgetProvider {
                 listener=(p,k)->{
                     if(p==c.getSharedPreferences("identity",0)&&!"call".equals(k)&&k!=null)return;
                     if(p==c.getSharedPreferences("journal",0)&&k!=null&&!k.startsWith("grid.")&&
-                        !k.startsWith("dmr.")&&!k.equals("deviceGrid")&&!k.equals("homeGrid")&&!k.equals("liveDirectory"))return;
+                        !k.startsWith("dmr.")&&!k.equals("deviceGrid")&&!k.equals("homeGrid")&&!k.equals("liveDirectory")&&!k.equals("nxdnNames"))return;
                     requestRefresh();
                 };
                 for(String file:new String[]{"identity","contacts","journal"})
@@ -122,7 +122,7 @@ public final class ContactEarth extends AppWidgetProvider {
                     JSONObject o=new JSONObject(raw.toString());
                     String peer=o.optString("peer"),target=o.optString("target");
                     if(Destination.nxdn(target)){
-                        if(prefs.getBoolean("liveDirectory",true))peer=NxdnDirectory.current.display(peer);
+                        if(prefs.getBoolean("nxdnNames",true))peer=NxdnDirectory.current.display(peer);
                     }else if(LoginInput.id(peer))peer=DmrIdentity.display(peer,target,names,prefs.getString("dmr."+peer,""));
                     model.add(call,o.optString("mine"),peer,o.optBoolean("saved"),o.optBoolean("sent"),o.optLong("time"));
                 }catch(org.json.JSONException malformed){/* skip a damaged entry */}

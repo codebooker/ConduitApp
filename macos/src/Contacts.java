@@ -21,7 +21,7 @@ final class Contacts extends JPanel {
     final Conduit ui;
     final Path folder;
     final ArrayList<JSONObject> list=new ArrayList<>();
-    final DefaultTableModel data=new DefaultTableModel(new String[]{"UTC","My call","Contact","Destination","Band","Grid","QRZ","WRL"},0){
+    final DefaultTableModel data=new DefaultTableModel(new String[]{"UTC","My call","Contact","Destination","Band","Grid","QRZ","WRL","DigiQSL"},0){
         public boolean isCellEditable(int r,int c){return false;}
     };
     final JTable table=new JTable(data);
@@ -87,6 +87,7 @@ final class Contacts extends JPanel {
         toolbar.add(Conduit.button("Export",this::export));
         toolbar.add(Conduit.button("QRZ",()->selected(o->ui.books.sendQrz(o,false))));
         toolbar.add(Conduit.button("WRL",()->selected(this::sendWrl)));
+        toolbar.add(Conduit.button("DigiQSL",()->selected(o->ui.books.digi.manual(o))));
         toolbar.add(Conduit.button("Sync settings",()->ui.desk.open(ui.books)));
         for(var c:toolbar.getComponents())((JButton)c).setMargin(new Insets(7,6,7,6));
         add(toolbar,BorderLayout.SOUTH);
@@ -109,7 +110,7 @@ final class Contacts extends JPanel {
     }
     void refresh(){
         data.setRowCount(0);list.sort(Comparator.comparingLong(o->-o.optLong("time")));
-        for(var o:list)data.addRow(new Object[]{Contact.utc(o.optLong("time"),"yyyy-MM-dd HH:mm"),o.optString("mine"),o.optString("peer"),o.optString("target"),o.optString("band"),displayGrid(o),ui.books!=null&&ui.books.uploading.contains(o.optString("id"))?"Sending":o.optBoolean("sent")?"Sent":o.optBoolean("qrzFound")?"Found":o.has("qrzIssue")?"Check":"—",wrlState(o)});
+        for(var o:list)data.addRow(new Object[]{Contact.utc(o.optLong("time"),"yyyy-MM-dd HH:mm"),o.optString("mine"),o.optString("peer"),o.optString("target"),o.optString("band"),displayGrid(o),ui.books!=null&&ui.books.uploading.contains(o.optString("id"))?"Sending":o.optBoolean("sent")?"Sent":o.optBoolean("qrzFound")?"Found":o.has("qrzIssue")?"Check":"—",wrlState(o),ui.books==null?"—":ui.books.digi.state(o)});
         globe.repaint();
     }
     void selected(java.util.function.Consumer<JSONObject> r){

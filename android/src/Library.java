@@ -488,7 +488,7 @@ final class Library extends TabPage implements SharedPreferences.OnSharedPrefere
     volatile boolean closed;
     final Runnable reindex=()->buildIndex(false);
     SharedPreferences[] observed(){
-        return new SharedPreferences[]{WrlSync.prefs(m),QrzJob.prefs(m),QrzKey.prefs(m),j.prefs,m.groups.prefs};
+        return new SharedPreferences[]{DigiPage.prefs(m),WrlSync.prefs(m),QrzJob.prefs(m),QrzKey.prefs(m),j.prefs,m.groups.prefs};
     }
     boolean stale(boolean clips,int version){
         return closed||version!=(clips?clipVersion:indexVersion)||Thread.currentThread().isInterrupted();
@@ -660,6 +660,10 @@ final class Library extends TabPage implements SharedPreferences.OnSharedPrefere
                 else send.setTextColor(m.muted);
                 fill(row,send);gap(row);
                 Button edit=btn(current.optBoolean("saved")||sent?"Edit contact":"Review draft",page::edit);edit.setEnabled(!busy&&!queued);fill(row,edit);
+                if(current.optBoolean("saved")&&DigiPage.connected(m)&&m.station().equals(current.optString("mine"))){
+                    String digiLabel=DigiPage.status(m,current);
+                    tools.addView(btn("DigiQSL"+(digiLabel.isEmpty()?"":" · "+digiLabel)+" ›",()->DigiPage.manual(m,current)),-1,-2);
+                }
                 WrlState deliveryState=wrl(current);
                 if(deliveryState!=WrlState.EXCLUDED){
                     Button delivery=btn(deliveryState==WrlState.PAST?"Send to WRL":deliveryState.label()+"   ›",page::wrl);
@@ -889,6 +893,8 @@ final class Library extends TabPage implements SharedPreferences.OnSharedPrefere
             TextView date=txt(Contact.utc(o.optLong("time"),"MMM d, yyyy  ·  HH:mm:ss")+" UTC",14,m.muted,false);
             date.setIncludeFontPadding(false);date.setPadding(0,d(2),0,0);
             meta.setTextColor(sky);meta.setTextSize(14);
+            String digi=DigiPage.status(m,o);
+            if(!digi.isEmpty())box.addView(txt("DigiQSL · "+digi,14,m.muted,false));
             WrlState sync=index==null?null:index.delivery.get(o);
             if(sync==null)sync=wrl(o);
             if(sync!=WrlState.EXCLUDED){

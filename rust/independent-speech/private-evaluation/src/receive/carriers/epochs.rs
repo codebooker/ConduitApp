@@ -549,6 +549,9 @@ impl Carriers {
             self.amp = amp;
             self.hz = hz;
             self.contour.apply(&mut out, 96);
+            if self.profile == 661 {
+                star_headroom(&mut self.star_gain, &mut out);
+            }
             return out.map(|y| (soft_peak(y as f32) * 32768.).round() as i16);
         }
         if self.profile != 0 {
@@ -702,4 +705,44 @@ impl Carriers {
         self.contour.apply(&mut out, 96);
         out.map(|y| (soft_peak(y as f32) * 32768.).round() as i16)
     }
+}
+
+// Protect loud D-STAR speech in floating point, before the PCM soft clipper.
+// Use the current 20 ms block only. Ramp into its strongest peak over up
+// to 8 ms, respecting earlier peaks, then recover across syllables.
+fn star_headroom(gain: &mut f64, block: &mut [f64; 160]) {
+    const CEILING: f64 = 0.40;
+    let mut limits = [1.0_f64; 160];
+    let mut limit = 1.0_f64;
+    for (slot, x) in limits.iter_mut().zip(block.iter()).rev() {
+        limit = (limit + 1. / 64.).min(1.);
+        if x.abs() > CEILING {
+            limit = limit.min(CEILING / x.abs());
+        }
+        *slot = limit;
+    }
+    for (x, cap) in block.iter_mut().zip(limits) {
+        // No boost. Approximately 200 ms to release 63% of the reduction.
+        *gain = (*gain + (1. - *gain) / 1600.).min(cap);
+        *x *= *gain;
+    }
+}
+
+#[test]
+fn star_headroom_handles_edges_and_releases() {
+    let mut gain = 1.;
+    let mut normal = [0.25; 160];
+    star_headroom(&mut gain, &mut normal);
+    assert_eq!(normal, [0.25; 160]);
+    for pos in [159, 0, 80] {
+        let mut hot = [0.1; 160];
+        hot[pos] = -1.8;
+        star_headroom(&mut gain, &mut hot);
+        assert!(hot.iter().all(|s| s.abs() <= 0.400001));
+        assert!(gain < 0.31);
+    }
+    for _ in 0..50 {
+        star_headroom(&mut gain, &mut [0.; 160]);
+    }
+    assert!(gain > 0.99 && gain <= 1.);
 }

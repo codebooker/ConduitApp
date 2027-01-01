@@ -82,6 +82,13 @@ final class Journal {
     static final ExecutorService network=Executors.newSingleThreadExecutor();
     Journal(Main m){
         ui=m;preferred=new PreferredNames(m);prefs=m.getSharedPreferences("journal",0);contacts=m.getSharedPreferences("contacts",0);
+        // Preserve the old local roster setting and never silently opt a mode back in.
+        if(!prefs.contains("nxdnNames")){
+            prefs.edit().putBoolean("nxdnNames",directory())
+                .putBoolean("liveDirectory",directory()&&prefs.getBoolean("starNames",true)
+                    &&prefs.getBoolean("ysfNames",true)&&prefs.getBoolean("m17Names",true))
+                .remove("starNames").remove("ysfNames").remove("m17Names").apply();
+        }
         pins=m.getSharedPreferences("recordingPins",0);
         clips=m.getSharedPreferences("clips",0);whisper=new Whisper(m);
         folder=new File(m.getFilesDir(),"calls");folder.mkdirs();
@@ -137,7 +144,7 @@ final class Journal {
             shown=new CallerName.Display(peer(audio.source,audio.station),audio.nxdn||LoginInput.id(number)?number:"",audio.station!=null);
         }else shown=new CallerName.Display(current?recent:"",current?recentNumber():"",current&&CallerName.byCall(target));
         boolean ok=current&&shown.matches(recent,recentNumber(),CallerName.byCall(target));
-        log.setEnabled(ok);log.setText(ok?"Log "+recent+(QrzJob.enabled(ui,ui.station())?"  ·  QRZ  "+defaultBand():""):"Log caller");log.setAlpha(ok?1f:.5f);
+        log.setEnabled(ok);log.setText(ok?"Log "+recent+(QrzJob.enabled(ui,ui.station())?"  ·  QRZ  "+defaultBand():"")+(DigiPage.enabled(ui)?" · DigiQSL":""):"Log caller");log.setAlpha(ok?1f:.5f);
         StationHistory.Summary summary=ok?history.find(ui.station(),recent):null;
         recall.setVisibility(summary!=null?View.VISIBLE:View.GONE);
         recall.setEnabled(summary!=null&&!ui.held&&!ui.dial.active);
@@ -158,17 +165,17 @@ final class Journal {
     private long nextNx;
     private boolean loadingNx;
     private void loadNx(){
-        if(!directory()||loadingNx||Master.now()<nextNx||!NxdnDirectory.due())return;
+        if(!nxDirectory()||loadingNx||Master.now()<nextNx||!NxdnDirectory.due())return;
         nextNx=Master.now()+300000;
         loadingNx=lookups.offer(()->{
-            try{NxdnDirectory.refresh(()->directory()&&!indexer.isShutdown());}
+            try{NxdnDirectory.refresh(()->nxDirectory()&&!indexer.isShutdown());}
             catch(IOException|RuntimeException ignored){}
             ui.runOnUiThread(this::nxLoaded);
         });
     }
     void nxLoaded(){
         loadingNx=false;
-        if(ui.isDestroyed()||indexer.isShutdown()||!directory())return;
+        if(ui.isDestroyed()||indexer.isShutdown()||!nxDirectory())return;
         rebuild();ui.drawHistory();
         if(ui.panel!=null&&ui.panel.screen==0&&ui.panel.tab==1)ui.panel.renderList();
         if(ui.master==null||ui.master.nxdn==null)return;
@@ -184,14 +191,14 @@ final class Journal {
     }
     String recentNumber(){return recentNx==0?recentId:String.valueOf(recentNx);}
     String nxCall(int id){
-        NxdnDirectory.Station station=directory()?NxdnDirectory.current.find(id):null;
+        NxdnDirectory.Station station=nxDirectory()?NxdnDirectory.current.find(id):null;
         return station==null?String.valueOf(id):station.call;
     }
     String shownFirst(){
         String saved=preferred.get(shown.call);
         if(!saved.isEmpty())return saved;
         if(ui.master!=null&&ui.master.nxdn!=null){
-            NxdnDirectory.Station row=directory()?NxdnDirectory.current.find(Nxdn.radioId(shown.id)):null;
+            NxdnDirectory.Station row=nxDirectory()?NxdnDirectory.current.find(Nxdn.radioId(shown.id)):null;
             return row!=null&&row.call.equals(shown.call)?row.first:"";
         }
         return shown.first(identities,directory(),namesFor(target));
@@ -205,25 +212,26 @@ final class Journal {
         return display(o.optString("peer"),o.optString("target"),names);
     }
     String display(String s,String channel,Map<Integer,String> names){
-        if(Destination.nxdn(channel))return directory()?NxdnDirectory.current.display(s):s;
+        if(Destination.nxdn(channel))return nxDirectory()?NxdnDirectory.current.display(s):s;
         if(!LoginInput.id(s))return s;
         return DmrIdentity.display(s,channel,names,prefs.getString("dmr."+s,""));
     }
     boolean directory(){return prefs.getBoolean("liveDirectory",true);}
-    boolean starNames(){return directory()&&prefs.getBoolean("starNames",true);}
-    boolean m17Names(){return directory()&&prefs.getBoolean("m17Names",true);}
-    boolean namesFor(String destination){return Destination.ysf(destination)?directory()&&prefs.getBoolean("ysfNames",true):CallerName.allowed(destination,starNames(),m17Names());}
     final Map<String,CallerName> identities=new LinkedHashMap<String,CallerName>(128,.75f,true){
         protected boolean removeEldestEntry(Map.Entry<String,CallerName> e){return size()>256;}
     };
+    boolean nxDirectory(){return prefs.getBoolean("nxdnNames",true);}
+    boolean namesFor(String destination){
+        return directory()&&(Destination.ysf(destination)||Destination.star(destination)||Destination.m17(destination));
+    }
     String heardCall(Heard.Entry row){
-        return Destination.nxdn(row.target)&&directory()?NxdnDirectory.current.display(row.call):row.call;
+        return Destination.nxdn(row.target)&&nxDirectory()?NxdnDirectory.current.display(row.call):row.call;
     }
     String heardLabel(Heard.Entry row){
         String call=heardCall(row);
         if(!preferred.get(call).isEmpty())return preferred.label(call);
         if(Destination.nxdn(row.target)){
-            NxdnDirectory.Station s=directory()?NxdnDirectory.current.find(Nxdn.radioId(row.call)):null;
+            NxdnDirectory.Station s=nxDirectory()?NxdnDirectory.current.find(Nxdn.radioId(row.call)):null;
             return s==null?row.call:s.first.isEmpty()?s.call:s.call+"  ·  "+s.first;
         }
         return CallerName.heard(row,identities,directory(),namesFor(row.target));
@@ -392,8 +400,10 @@ final class Journal {
         boolean send=band.equals(defaultBand())&&QrzDelivery.eligible(manual,o.optBoolean("saved"),o.optBoolean("sent"),
             grant,station,o.optString("mine"),peer,band);
         if(send)o.put("qrzQueue",grant);
+        boolean digi=manual&&!o.optBoolean("saved")&&DigiPage.enabled(ui);
         if(manual)o.put("saved",true);
         put(contacts,o);
+        if(digi)DigiPage.upload(ui,o,DigiPage.prefs(ui).getBoolean("card."+station,false),"",true);
         if(o.optBoolean("saved")&&station.equals(o.optString("mine")))ui.compass.saveCity(peer);
         if(send)QrzJob.kick(ui);
         if(manual)toast("Logged "+peer+" • "+Bands.label(band)+(send?" • QRZ queued":grant.isEmpty()?"":" • Check details before sending to QRZ"));

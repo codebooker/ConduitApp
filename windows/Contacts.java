@@ -21,15 +21,23 @@ final class Contacts extends JPanel {
     final Conduit ui;
     final Path folder;
     final ArrayList<JSONObject> list=new ArrayList<>();
-    final DefaultTableModel data=new DefaultTableModel(new String[]{"UTC","My call","Contact","Destination","Band","Grid","QRZ","WRL"},0){
+    final DefaultTableModel data=new DefaultTableModel(new String[]{"UTC","My call","Contact","Destination","Band","Grid","QRZ","WRL","DigiQSL"},0){
         public boolean isCellEditable(int r,int c){return false;}
     };
-    final JTable table=new JTable(data);
+    final JTable table=new JTable(data){
+        public boolean getScrollableTracksViewportWidth(){
+            return getParent()!=null&&getParent().getWidth()>=getPreferredSize().width;
+        }
+        public String getToolTipText(java.awt.event.MouseEvent e){
+            int r=rowAtPoint(e.getPoint()),c=columnAtPoint(e.getPoint());
+            return r>=0&&c>=0&&convertColumnIndexToModel(c)==8?String.valueOf(getValueAt(r,c)):null;
+        }
+    };
     final JLabel empty=new JLabel("",SwingConstants.CENTER);
-    final JButton editContact,sendQrz,sendWrl;
+    final JButton editContact,sendQrz,sendWrl,sendDigi;
     void selectionChanged(){
         boolean selected=table.getSelectedRow()>=0;
-        editContact.setEnabled(selected);sendQrz.setEnabled(selected);sendWrl.setEnabled(selected);
+        editContact.setEnabled(selected);sendQrz.setEnabled(selected);sendWrl.setEnabled(selected);sendDigi.setEnabled(selected);
         empty.setText(list.isEmpty()?"No confirmed contacts yet. Log a QSO after an exchange.":"No contacts match your search.");
         empty.setVisible(table.getRowCount()==0);
     }
@@ -70,7 +78,9 @@ final class Contacts extends JPanel {
             int row=table.rowAtPoint(e.getPoint());if(row>=0&&SwingUtilities.isRightMouseButton(e))table.setRowSelectionInterval(row,row);
         }});
         table.setAutoCreateRowSorter(true);table.setRowHeight(31);
-        table.getColumnModel().getColumn(0).setPreferredWidth(146);
+        table.setAutoResizeMode(JTable.AUTO_RESIZE_OFF);
+        int[] widths={177,98,105,149,75,103,75,75,196};
+        for(int i=0;i<widths.length;i++)table.getColumnModel().getColumn(i).setPreferredWidth(widths[i]);
         var search=new JTextField();search.putClientProperty("JTextField.placeholderText","Search confirmed contacts");
         Conduit.watch(search,()->{
             ((TableRowSorter<?>)table.getRowSorter()).setRowFilter(RowFilter.regexFilter("(?i)"+java.util.regex.Pattern.quote(search.getText())));
@@ -80,13 +90,23 @@ final class Contacts extends JPanel {
         empty.setBorder(BorderFactory.createEmptyBorder(10,2,10,2));
         results.add(empty,BorderLayout.NORTH);results.add(new JScrollPane(table));
         add(search,BorderLayout.NORTH);add(results);
-        JPanel toolbar=new JPanel(new FlowLayout(FlowLayout.LEFT,4,0));
+        JPanel toolbar=new JPanel(new GridLayout(0,4,6,5)){
+            public void doLayout(){
+                GridLayout grid=(GridLayout)getLayout();
+                int widest=0;
+                for(Component c:getComponents())widest=Math.max(widest,c.getPreferredSize().width);
+                int cols=getWidth()>=8*widest+42?8:4;
+                if(grid.getColumns()!=cols){grid.setColumns(cols);revalidate();}
+                super.doLayout();
+            }
+        };
         toolbar.add(Conduit.button("Log QSO",()->edit(null,null)));
         toolbar.add(review);toolbar.add(editContact=Conduit.button("Edit",()->selected(o->edit(o,null))));
         toolbar.add(Conduit.button("Export",this::export));
         toolbar.add(sendQrz=Conduit.button("QRZ",()->selected(o->ui.books.sendQrz(o,false))));
         toolbar.add(sendWrl=Conduit.button("WRL",()->selected(this::sendWrl)));
         table.getSelectionModel().addListSelectionListener(e->selectionChanged());
+        toolbar.add(sendDigi=Conduit.button("DigiQSL",()->selected(o->ui.books.digi.manual(o))));
         toolbar.add(Conduit.button("Sync settings",()->ui.desk.open(ui.books)));
         for(var c:toolbar.getComponents())((JButton)c).setMargin(new Insets(7,6,7,6));
         add(toolbar,BorderLayout.SOUTH);
@@ -109,7 +129,7 @@ final class Contacts extends JPanel {
     }
     void refresh(){
         data.setRowCount(0);list.sort(Comparator.comparingLong(o->-o.optLong("time")));
-        for(var o:list)data.addRow(new Object[]{Contact.utc(o.optLong("time"),"yyyy-MM-dd HH:mm"),o.optString("mine"),o.optString("peer"),o.optString("target"),o.optString("band"),displayGrid(o),o.optBoolean("sent")?"Sent":ui.books!=null&&ui.books.uploading.contains(o.optString("id"))?"Sending":o.optBoolean("qrzFound")?"Found":o.has("qrzIssue")?"Check":"—",wrlState(o)});
+        for(var o:list)data.addRow(new Object[]{Contact.utc(o.optLong("time"),"yyyy-MM-dd HH:mm"),o.optString("mine"),o.optString("peer"),o.optString("target"),o.optString("band"),displayGrid(o),o.optBoolean("sent")?"Sent":ui.books!=null&&ui.books.uploading.contains(o.optString("id"))?"Sending":o.optBoolean("qrzFound")?"Found":o.has("qrzIssue")?"Check":"—",wrlState(o),ui.books==null?"—":ui.books.digi.state(o)});
         selectionChanged();globe.repaint();
     }
     void selected(java.util.function.Consumer<JSONObject> r){

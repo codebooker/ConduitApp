@@ -2,6 +2,17 @@ import Foundation
 
 @main struct CallerPingCheck {
   @MainActor static func main() async {
+    for term in ["temperature", "weather", "local time"] {
+      precondition(SettingsFilter(term).includes("Radio") && SettingsFilter(term).matches("Push to talk"))
+    }
+    precondition(LocalTemperature.area(12.346, -70.124) == "latitude=12.35&longitude=-70.12")
+    precondition(LocalTemperature.area(91, 0) == nil)
+    let sample = Data(#"{"current":{"temperature_2m":20,"time":10000},"timezone":"America/New_York"}"#.utf8)
+    let estimate = try! JSONDecoder().decode(LocalTemperature.self, from: sample)
+    precondition(estimate.degrees(fahrenheit: true) == "68°F" && estimate.degrees(fahrenheit: false) == "20°C")
+    precondition(estimate.fresh(at: Date(timeIntervalSince1970: 10030)))
+    precondition(!estimate.fresh(at: Date(timeIntervalSince1970: 12401)))
+    precondition(!estimate.fresh(at: Date(timeIntervalSince1970: 9879)))
     for term in ["call sign", "DMR ID", "P25 radio ID", "NXDN ID", "callsign"] {
       let filter = SettingsFilter(term)
       precondition(filter.includes("Station") && filter.matches("Call sign & radio IDs"))

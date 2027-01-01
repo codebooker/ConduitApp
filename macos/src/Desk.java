@@ -333,7 +333,8 @@ final class Desk extends JPanel {
         if(Contact.valid(c)&&ui.session!=null&&ui.session.link!=null){
             boolean qrz=ui.books.quick(c)&&ui.books.call.equals(ui.session.link.call);
             boolean wrl=ui.books.homeWrl(c);
-            title+=qrz?"  ·  QRZ "+ui.books.defaultBand()+(wrl?" + WRL":""):wrl?"  ·  WRL":"  ·  Local only";
+            title+=qrz?"  ·  QRZ "+ui.books.defaultBand()+(wrl?" + WRL":""):wrl?"  ·  WRL":ui.books.digi.active()?"":"  ·  Local only";
+            if(ui.books.digi.active())title+=(qrz||wrl?" + ":"  · ")+"DigiQSL";
         }
         log.setFont(log.getFont().deriveFont(scaled(title.length()>25?12:15)));
         log.setText(title);log.setToolTipText(title);

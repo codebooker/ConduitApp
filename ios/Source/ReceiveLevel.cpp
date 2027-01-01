@@ -18,6 +18,7 @@ long nearest(double x){return std::floor(x+0.5);}
 /** Per playback, before speaker boost. Processes 20 ms of decoded 8 kHz audio at a time. */
 struct ReceiveLevel {
     bool lighterCodec2=false;
+    double starTrim=1;
     double gain=1,energy;
     bool partialOnset;
     int silentSamples,faintSamples,leadAllowance;
@@ -1071,6 +1072,18 @@ void rx_apply(void* p,short* in,short* out,uint8_t voiceMask,int concealed){
     auto level=static_cast<ReceiveLevel*>(p);
     if(concealed)level->concealed(in,out);
     else level->apply(in,out,voiceMask);
+}
+// Same per-caller D-STAR playback trim as Android ReceiveLevel.starPlayback.
+void rx_star_trim(void* p,const short* in,short* out){
+    auto& trim=static_cast<ReceiveLevel*>(p)->starTrim;
+    constexpr int count=ReceiveLevel::BLOCK;
+    int peak=0;
+    for(int i=0;i<count;i++)peak=std::max(peak,std::abs(int(in[i])));
+    double target=1-.29*std::max(0.,std::min(1.,(peak-8200)/4500.));
+    double next=target<trim?target:trim+.05*(target-trim);
+    for(int i=0;i<count;i++)
+        out[i]=short(std::floor(out[i]*(trim+(next-trim)*(i+1)/count)+.5));
+    trim=next;
 }
 void rx_m17_3200(void* p,short* in,short* out,uint8_t voiceMask){
     static_cast<ReceiveLevel*>(p)->apply(in,out,voiceMask,ReceiveLevel::BLOCK,true);

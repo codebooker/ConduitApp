@@ -487,6 +487,7 @@ public class ParityAuditTest {
         }finally{Vault.forget(q);Vault.forget(w);b.prefs.remove("book");b.prefs.remove("name");b.reload();}
     }
     static void homeDelivery()throws Exception{
+        var digi=new java.util.concurrent.atomic.AtomicInteger();
         var q=new java.util.concurrent.atomic.AtomicInteger();
         var w=new java.util.concurrent.atomic.AtomicInteger();
         SwingUtilities.invokeAndWait(()->{
@@ -497,6 +498,15 @@ public class ParityAuditTest {
                 b.prefs.put("book",LogbookTest.book);b.prefs.put("band","70CM");
                 b.prefs.putBoolean("onLog",true);b.prefs.putBoolean("wrlHome",true);b.reload();
                 assert !b.auto.isSelected();
+                Vault.save(b.digi.slot(),java.util.UUID.randomUUID().toString());
+                b.digi.transport=token->(path,payload)->{
+                    assert path.equals("qsos")&&!payload.getBoolean("send");
+                    assert payload.getString("adif").contains("<RST_SENT:2>59");
+                    digi.incrementAndGet();
+                    return new org.json.JSONObject().put("results",new org.json.JSONArray().put(
+                        new org.json.JSONObject().put("status","created").put("qsoId","example")));
+                };
+                b.reload();b.digi.log.doClick(0);
                 b.post=(token,record)->{assert record.contains("K8XYZ")&&record.contains("Conduit Radio App | DMR BM TG 3100"):record;q.incrementAndGet();return "OK";};
                 b.wrlRequest=(token,job)->(path,payload)->{
                     if(payload==null)return LogbookTest.page(new org.json.JSONArray(),"");
@@ -527,7 +537,7 @@ public class ParityAuditTest {
                 assert hits.size()==1;
                 var row=hits.getFirst();done.set(row.optBoolean("sent")&&LogbookTest.book.equals(row.optString("wrlSent")));
             });
-            if(done.get()){assert q.get()==1&&w.get()==1;System.out.println("PASS Home double press saved once and delivered once to each fake logbook");return;}
+            if(done.get()&&digi.get()>0){assert q.get()==1&&w.get()==1&&digi.get()==1;System.out.println("PASS Home double press saved once and delivered once to each fake logbook");return;}
             Thread.sleep(20);
         }
         throw new AssertionError("Home delivery incomplete");

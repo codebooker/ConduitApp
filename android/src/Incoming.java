@@ -363,6 +363,8 @@ final class Incoming {
         }
         boolean reopened;
         boolean interruptedByCall;
+        java.util.function.IntSupplier targetSetting;
+        int activeTarget;
         ReceiveLevel level;
         java.util.function.BooleanSupplier levelSetting,p25Setting;
         short[] pending;
@@ -400,13 +402,19 @@ final class Incoming {
             decoded=replay||gap?null:raw;
             pending=level==null?pcm:mixed!=null?levelMixed(pcm):
                 gap?level.concealed(pcm):level.apply(pcm,voiceMask);
+            activeTarget=level==null||targetSetting==null?0:ReceiveLevel.target(targetSetting.getAsInt());
+            if(activeTarget==0&&level!=null&&call.timing()==Timing.STAR&&pcm!=null&&pending!=null)
+                level.starPlayback(pcm,pending);
             if(!replay&&imbe!=null&&p25Setting!=null&&pending!=null&&pending.length==160)
                 pending=imbe.speaker(pending,p25Setting.getAsBoolean());
             voiceMask=0;
+            if(level!=null)level.targetPlayback(pending,activeTarget);
             return pcm;
         }
         short[] finishP25(){
-            return replay||imbe==null?null:imbe.finishSpeaker();
+            short[] tail=replay||imbe==null?null:imbe.finishSpeaker();
+            if(level!=null)level.targetPlayback(tail,activeTarget);
+            return tail;
         }
         short[] recover(short[] pcm){
             if(call.m17&&pcm!=null&&!call.high)Codec2.softenPeaks(pcm);
@@ -667,6 +675,7 @@ final class Incoming {
     private Main ui;
     private Background away;
     volatile boolean lighterM17;
+    volatile int targetPeak;
     volatile boolean levelPlayback;
     volatile boolean p25Noise=true;
     private volatile int stream;
@@ -882,6 +891,7 @@ final class Incoming {
             });
             playback.lighter=lighter;
             playback.levelSetting=()->levelPlayback;
+            playback.targetSetting=()->targetPeak;
             playback.p25Setting=()->p25Noise;
             String reason=null;
             boolean completed=false;

@@ -127,7 +127,7 @@ extension LogAPI {
         row.status(s, "Check contact details")
         continue
       }
-      if s == .qrz && (try? row.adif(call)) == nil {
+      if s != .wrl && (try? row.adif(call)) == nil {
         row.status(s, LogProblem.band.rawValue)
         continue
       }
@@ -141,6 +141,42 @@ extension LogAPI {
     library.logs.insert(row, at: 0)
     for (s, a) in requests { start(s, a, call, library) }
     return row
+  }
+  private func deliverDigi(_ row: Contact, _ account: LogAccount, _ call: String,
+                           _ library: Library, card: Bool) async {
+    guard !Task.isCancelled, let index = library.logs.firstIndex(where: { $0.id == row.id && $0.sameQSO(row) }),
+          library.logs[index].digiSendID == row.digiSendID,
+          LogVault.get(.digi, call)?.revision == account.revision else { return }
+    if row.digiSendID == nil {
+      library.logs[index].status(.digi, "Check DigiQSL before retrying")
+    }
+    do {
+      let adif = try row.digiSendID == nil ? account.digiRecord(row.adif(call)) : ""
+      let result = try await api.digiContact(account.key, adif: adif, card: card, id: row.digiSendID)
+      if let i = library.logs.firstIndex(where: { $0.id == row.id && $0.sameQSO(row) }) {
+        library.logs[i].status(.digi, result.label)
+        library.logs[i].digiSendID = result.id
+      }
+      message[.digi] = result.label
+    } catch {
+      let label = row.digiSendID != nil ? "No card update yet" : (error as? LogProblem ?? .response).rawValue
+      message[.digi] = label
+      if row.digiSendID == nil, let i = library.logs.firstIndex(where: { $0.id == row.id }) {
+        library.logs[i].status(.digi, label)
+      }
+    }
+  }
+  func manualDigi(_ row: Contact, _ library: Library, card: Bool) {
+    guard let call = row.stationCall, call == station, let a = LogVault.get(.digi, call),
+          row.digiQueue != a.revision, running.insert(.digi).inserted else { return }
+    tasks[.digi] = Task {
+      await deliverDigi(row, a, call, library, card: card)
+      running.remove(.digi)
+      tasks[.digi] = nil
+      if a.automatic && library.logs.contains(where: { $0.digiQueue == a.revision }) {
+        start(.digi, a, call, library)
+      }
+    }
   }
   func start(_ service: LogService, _ a: LogAccount, _ call: String, _ library: Library) {
     guard running.insert(service).inserted else { return }
@@ -204,6 +240,11 @@ extension LogAPI {
               try await api.put(row, station: call, account: a)
               update(row, "Verified")
             }
+          } else if service == .digi {
+            for row in batch {
+              try check()
+              await deliverDigi(row, a, call, library, card: a.cards == true)
+            }
           } else {
             for row in batch {
               try check()
@@ -220,9 +261,12 @@ extension LogAPI {
   }
 }
 extension Contact {
-  func queue(_ s: LogService) -> UUID? { s == .qrz ? qrzQueue : wrlQueue }
+  func queue(_ s: LogService) -> UUID? { s == .digi ? digiQueue : s == .qrz ? qrzQueue : wrlQueue }
   mutating func status(_ s: LogService, _ value: String, queue: UUID? = nil) {
-    if s == .qrz {
+    if s == .digi {
+      digiStatus = value
+      digiQueue = queue
+    } else if s == .qrz {
       qrzStatus = value
       qrzQueue = queue
     } else {

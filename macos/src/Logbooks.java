@@ -13,6 +13,7 @@ import static local.relay.voice.Conduit.*;
 final class Logbooks extends JPanel {
     final Conduit app;
     final Contacts book;
+    final DigiPanel digi;
     final JLabel account=new JLabel(),qrz=new JLabel(),wrl=new JLabel(),status=new JLabel("Only manually logged contacts can be sent to QRZ.");
     final JCheckBox onLog=new JCheckBox("Send on Log caller"),auto=new JCheckBox("Sync new WRL contacts");
     final JCheckBox wrlHome=new JCheckBox("Send to WRL on Log caller");
@@ -43,6 +44,7 @@ final class Logbooks extends JPanel {
         rows.add(wrlHome);
         var past=new JPanel(new GridLayout(1,2,8,0));past.add(auto);past.add(button("Review past contacts",this::past));rows.add(past);
         rows.add(new JLabel("WRL uses 70 cm / 440 MHz as placeholders for Conduit internet contacts."));
+        digi=new DigiPanel(this,rows);
         var tools=new JPanel(new GridLayout(1,3,8,0));
         tools.add(button("Export logbook",book::export));tools.add(button("Device sync",()->DeviceSync.open(app)));
         tools.add(button("View contacts",()->{app.desk.showPage(2);app.tabs.setSelectedComponent(book);}));rows.add(tools);
@@ -83,6 +85,7 @@ final class Logbooks extends JPanel {
     String bookId(){return prefs==null?"":prefs.get("book","");}
     void disableQrz(){prefs.putBoolean("onLog",false);onLog.setSelected(false);}
     void reload(){
+        digi.reload();
         loading=true;
         boolean valid=prefs!=null,q=valid&&Vault.has(slot(false)),w=valid&&Vault.has(slot(true))&&!bookId().isEmpty();
         account.setText(valid?"Station  ·  "+call:"Enter your call sign in Station first.");
@@ -220,6 +223,7 @@ final class Logbooks extends JPanel {
             &&!app.session.silent&&call.equals(app.session.link.call);
     }
     void homeSaved(JSONObject row)throws Exception{
+        digi.logged(row);
         if(call.equals(row.optString("mine"))&&quick(row.optString("peer")))sendQrz(row,true);
         if(homeWrl(row.optString("peer"))&&WrlContact.eligible(row,call)){
             queue(row);homeQueue.add(row.getString("id"));sync(!auto.isSelected());

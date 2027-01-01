@@ -14,26 +14,28 @@ final class PairScanner extends Dialog implements SurfaceHolder.Callback {
     final Main m;
     final DeviceSync sync;
     final WrlPage wrl;
+    final DigiPage digi;
     final TextView info;
     final ExecutorService thread=Executors.newSingleThreadExecutor();
     Camera camera;
     boolean finished;
-    PairScanner(WrlPage page){this(page.m,null,page);}
-    PairScanner(DeviceSync transfer){this(transfer.m,transfer,null);}
-    private PairScanner(Main ui,DeviceSync transfer,WrlPage page){
+    PairScanner(WrlPage page){this(page.m,null,page,null);}
+    PairScanner(DigiPage page){this(page.m,null,null,page);}
+    PairScanner(DeviceSync transfer){this(transfer.m,transfer,null,null);}
+    private PairScanner(Main ui,DeviceSync transfer,WrlPage page,DigiPage digi){
         super(ui,android.R.style.Theme_Material_NoActionBar);
-        m=ui;sync=transfer;wrl=page;
+        m=ui;sync=transfer;wrl=page;this.digi=digi;
         getWindow().addFlags(WindowManager.LayoutParams.FLAG_SECURE);
         LinearLayout root=m.box(false);root.setBackgroundColor(m.base);root.setPadding(m.dp(14),m.dp(16),m.dp(14),m.dp(16));
-        root.addView(m.label(wrl!=null?"Scan WRL key":"Scan other device",24,m.white));
-        info=m.label(wrl!=null?"Center the private code from the Conduit WRL tool.":"Use the code on your other Conduit screen.",17,m.mint);
+        root.addView(m.label(digi!=null?"Scan DigiQSL token":wrl!=null?"Scan WRL key":"Scan other device",24,m.white));
+        info=m.label(digi!=null?"Center your private DigiQSL code.":wrl!=null?"Center the private code from the Conduit WRL tool.":"Use the code on your other Conduit screen.",17,m.mint);
         info.setPadding(0,16,0,30);root.addView(info);
         SurfaceView preview=new SurfaceView(m);preview.getHolder().addCallback(this);
         root.addView(preview,new LinearLayout.LayoutParams(-1,0,1));
         Button manual=m.button("Enter manually",m.card,m.mint);
-        manual.setMinHeight(m.dp(50));manual.setOnClickListener(v->{dismiss();wrl.show();});
+        manual.setMinHeight(m.dp(50));manual.setOnClickListener(v->{dismiss();if(digi!=null)digi.show();else wrl.show();});
         if(sync==null)root.addView(manual,-1,-2);
-        Button cancel=m.button("Back",m.card,m.white);cancel.setOnClickListener(v->{dismiss();if(wrl!=null)wrl.show();});m.add(root,cancel,52);
+        Button cancel=m.button("Back",m.card,m.white);cancel.setOnClickListener(v->{dismiss();if(digi!=null)digi.show();if(wrl!=null)wrl.show();});m.add(root,cancel,52);
         ScreenInsets.apply(root);setContentView(root);setOnDismissListener(d->{finished=true;release();thread.shutdownNow();if(m.scanner==this)m.scanner=null;});
     }
     @Override public void dismiss(){finished=true;super.dismiss();}
@@ -68,6 +70,12 @@ final class PairScanner extends Dialog implements SurfaceHolder.Callback {
                 final String result=code;
                 m.runOnUiThread(()->{
                     if(finished||camera!=c)return;
+                    if(digi!=null){
+                        String token=DigiQsl.scan(result);
+                        if(!token.isEmpty()){dismiss();digi.show(token);return;}
+                        if(!result.isEmpty())info.setText("Use a Conduit DigiQSL code.");
+                        info.postDelayed(this::next,130);return;
+                    }
                     if(wrl!=null){
                         String token=WrlPage.fromCode(result);
                         if(!token.isEmpty()){dismiss();wrl.scanned(token);return;}
