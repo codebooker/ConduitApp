@@ -5,3 +5,21 @@ edition="2024"
 publish=false
 [dependencies]
 independent_speech={path=".."}
+
+[features]
+p25-rust = []
+dstar-657 = ["dstar-656"]
+dstar-658 = ["dstar-657"]
+dstar-659 = ["dstar-658"]
+dstar-660 = ["dstar-659"]
+dstar-661 = ["dstar-660"]
+dstar-656 = []
+# Android, iOS and macOS opt into 650 via the mobile voice-650-654 feature.
+pitch-trial-647 = []
+pitch-trial-648 = ["pitch-trial-647"]
+pitch-trial-649 = ["pitch-trial-648"]
+pitch-trial-650 = ["pitch-trial-649"]
+
+[[example]]
+name = "p25_probe"
+required-features = ["p25-rust"]

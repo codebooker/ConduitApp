@@ -31,6 +31,8 @@ public final class Conduit extends JFrame {
     final JLabel state=label("Disconnected",18,MINT),detail=label("Offline",13,MUTED),target=label("",28,Color.WHITE);
     final JButton ptt=new JButton("Hold Space to talk");
     final JCheckBox recordings=new JCheckBox("Save received audio locally",prefs.getBoolean("recordings",false));
+    final JCheckBox p25Filter=new JCheckBox("P25 noise reduction",prefs.getBoolean("p25Noise",true));
+    volatile boolean p25Noise=p25Filter.isSelected();
     final JCheckBox level=new JCheckBox("Level received speech",prefs.getBoolean("level",true));
     final JComboBox<Integer> seconds=new JComboBox<>(new Integer[]{15,30,60,90,120,180});
     final TransmitGain transmitGain;
@@ -828,11 +830,17 @@ public final class Conduit extends JFrame {
         grid.add(new JLabel("Transmit gain"));grid.add(transmitGain.shortcut);
         seconds.setSelectedItem(prefs.getInt("limit",180));seconds.addActionListener(e->prefs.putInt("limit",limit()));
         recordings.addActionListener(e->{saveAudio=recordings.isSelected();prefs.putBoolean("recordings",saveAudio);desk.refresh();});
+        p25Filter.setToolTipText("Tap the P25 heading on Home to switch off speaker noise reduction for audio reports.");
+        p25Filter.addActionListener(e->{
+            p25Noise=p25Filter.isSelected();
+            prefs.putBoolean("p25Noise",p25Noise);
+            desk.refresh();
+        });
         level.addActionListener(e->{leveling=level.isSelected();prefs.putBoolean("level",leveling);});
         toneChoice.addActionListener(e->prefs.put(cueKey(),new String[]{"REGULAR","MOTOROLA","NONE"}[toneChoice.getSelectedIndex()]));
         grid.add(new JLabel("Talk permit tone · this output"));grid.add(toneChoice);
         grid.add(new JLabel("TID-MIC uses its own beep"));grid.add(new JLabel("Tone plays after the first packet"));
-        grid.add(level);grid.add(radio.option("Lighter M17 voices","lighterRx",false));
+        grid.add(p25Filter);grid.add(level);grid.add(radio.option("Lighter M17 voices","lighterRx",false));
         grid.add(testSpeakers);
         grid.add(button("Transmit EQ and mic test",()->desk.settings.setSelectedComponent(audioTests)));
         refreshAudio.addActionListener(e->{

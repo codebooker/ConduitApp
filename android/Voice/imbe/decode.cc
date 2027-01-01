@@ -20,6 +20,10 @@
  * 02110-1301, USA.
  */
 
+#if defined(CONDUIT_IMBE_662) || defined(CONDUIT_IMBE_663) || defined(CONDUIT_IMBE_664)
+#include <algorithm>
+#include <cmath>
+#endif
 #include "P25Fixed.h"
 #include "globals.h"
 #include "imbe.h"
@@ -60,7 +64,38 @@ void imbe_vocoder_impl::decode(IMBE_PARAM *imbe_param, Word16 *frame_vector, Wor
 	decode_frame_vector(imbe_param, frame_vector);
 	v_uv_decode(imbe_param);
 	sa_decode(imbe_param);
+#if defined(CONDUIT_IMBE_662) || defined(CONDUIT_IMBE_663) || defined(CONDUIT_IMBE_664)
+    // Retain the decoded spectrum. Trim the lowest harmonics gently
+    // and lift consonants without boosting individual resonances.
+    for (int i = 0; i < imbe_param->num_harms; ++i) {
+        const double hz = (i + 1) * (8000. / 4294967296.) * imbe_param->fund_freq;
+        const double low = std::min(1., std::max(0., (350. - hz) / 200.));
+        const double gain = (1. - 0.15 * low) * (1. + 0.22 * hz / 4000.);
+#if defined(CONDUIT_IMBE_663) || defined(CONDUIT_IMBE_664)
+        // Shift a little energy from the fundamental to the low mids on
+        // deeper voices. Ease the upper boost as the pitch rises.
+        const auto unit = [](double x) { return std::min(1., std::max(0., x)); };
+        const double deep = unit((180. - hz / (i + 1)) / 60.);
+        const double lower = unit((350. - hz) / 100.);
+        const double bass = unit((240. - hz) / 80.);
+        const double presence = unit((hz - 750.) / 650.);
+        const double tone = (0.067 * lower - 0.147 * bass) * deep
+                          + (0.091 * deep - 0.055) * presence;
+#if defined(CONDUIT_IMBE_664)
+        // Rebalance the lower register for the pitch-normalized noise bands.
+        const double color = 0.4 * (0.115 * lower - 0.23 * bass + 0.07 * presence) * deep;
+#else
+        constexpr double color = 0.;
+#endif
+        const double sample = imbe_param->sa[i] * gain * (1. + tone + color) + 0.5;
+#else
+        const double sample = imbe_param->sa[i] * gain + 0.5;
+#endif
+        imbe_param->sa[i] = static_cast<Word16>(std::min(32767., std::max(0., sample)));
+    }
+#else
 	sa_enh(imbe_param);
+#endif
 	v_synt(imbe_param, snd);
 	uv_synt(imbe_param, snd_tmp);
 

@@ -13,6 +13,8 @@ void rx_apply(void *state, int16_t *input, int16_t *output, uint8_t voiceMask, i
 void rx_m17_3200(void *state, int16_t *input, int16_t *output, uint8_t voiceMask);
 void rx_iax_run(void *state, int16_t *input, int16_t *output, int at, int count, int repaired);
 void rx_soften_m17(int16_t *pcm);
+void conduit_p25_listen(void*, int16_t*, int32_t);
+int32_t conduit_p25_finish(void*, int16_t*);
 void *imbe_make(void);
 void imbe_release(void *instance);
 void imbe_compress(void *instance,int16_t *pcm,uint8_t *bits);

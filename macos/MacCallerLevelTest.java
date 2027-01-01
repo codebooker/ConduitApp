@@ -201,6 +201,8 @@ final class MacCallerLevelTest {
         quietReturn();
         FlatDarkLaf.setup();Skin.theme();
         var app=new Conduit();
+        // This test compares the live leveler to the dry recording. Reflector tests cover the wet path.
+        app.p25Noise=false;
         try{
             app.volume=100;app.playbackGain=0;app.leveling=true;
             MacIaxTimingTest.verify(app);

@@ -115,6 +115,11 @@ final class Desk extends JPanel {
         add(rail,BorderLayout.WEST);add(pages);
         var hero=card(18,true);
         var head=clear(new BorderLayout());mode.setHorizontalAlignment(SwingConstants.CENTER);
+        mode.addMouseListener(new java.awt.event.MouseAdapter(){
+            public void mouseClicked(java.awt.event.MouseEvent e){
+                if(mode.getToolTipText()!=null&&SwingUtilities.isLeftMouseButton(e))ui.p25Filter.doClick(0);
+            }
+        });
         mode.setFont(new Font("Segoe UI",Font.BOLD,19));head.add(mode);
         star=link("",ui::favorite);star.setIcon(glyph(1));star.setToolTipText("Save favorite");head.add(star,BorderLayout.EAST);head.add(Box.createHorizontalStrut(star.getPreferredSize().width),BorderLayout.WEST);
         hero.add(head,BorderLayout.NORTH);
@@ -672,6 +677,7 @@ final class Desk extends JPanel {
         setupLink.setVisible(setup);
         if(setup)setupLink.setText(ui.prefs.getBoolean("setupSkipped",false)?"Set callsign":"Resume setup");
         ident.setText((ui.saveAudio?"Auto REC     ":"")+(setup?"":call));
+        boolean p25Control=false;
         String text="Choose destination",family=st.current.label,connectText="Connect";
         boolean canStep=ui.canTune()&&!ui.picks.isEmpty();
         try{
@@ -682,8 +688,11 @@ final class Desk extends JPanel {
             boolean saved=!st.parrot()&&ui.picks.containsValue(d);
             star.setForeground(saved?new Color(0xffcf78):MINT);star.setToolTipText(saved?"Saved · Open favorites":"Save favorite");
             if(Destination.m17(d))family+="   ·   Codec2";
-            if(Destination.p25(d))family+="   ·   IMBE";
-            if(Destination.nxdn(d))family+="   ·   Rust 583";
+            if(Destination.p25(d)){
+                p25Control=true;
+                family+=ui.p25Noise?"   ·   Noise reduction on":"   ·   Noise reduction off";
+            }
+            if(Destination.nxdn(d))family+="   ·   Rust 650/654";
             if(Destination.ysf(d))family+="   ·   DN";
             if(online&&s.link.tg==d&&s.link.iax!=null&&s.link.iax.hamvoip){
                 if(Destination.node(d))family="HamVOIP  ·  Node Mode";
@@ -695,6 +704,8 @@ final class Desk extends JPanel {
         star.setFocusPainted(true);
         destination.setToolTipText(text);fitDestination();
         mode.setText(family);
+        mode.setToolTipText(p25Control?"Click to toggle speaker noise reduction for an audio report":null);
+        mode.setCursor(java.awt.Cursor.getPredefinedCursor(p25Control?java.awt.Cursor.HAND_CURSOR:java.awt.Cursor.DEFAULT_CURSOR));
         mode.setForeground(MINT);
         txHistory.setVisible(tx&&ui.recovery==null);
         boolean opening=tx&&s.openingMic();

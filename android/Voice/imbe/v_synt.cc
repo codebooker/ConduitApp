@@ -21,6 +21,11 @@
  */
 
 
+#if defined(CONDUIT_IMBE_662) || defined(CONDUIT_IMBE_663) || defined(CONDUIT_IMBE_664)
+#include <algorithm>
+#include <cmath>
+#include <cstdint>
+#endif
 #include "P25Fixed.h"
 #include "imbe.h"
 #include "aux_sub.h"
@@ -47,7 +52,20 @@ void imbe_vocoder_impl::v_synt_init(void)
 
 	for(i = 0; i < NUM_HARMS_MAX; i++)
 	{
+#if defined(CONDUIT_IMBE_662) || defined(CONDUIT_IMBE_663) || defined(CONDUIT_IMBE_664)
+        // Use a dispersed pulse for voiced harmonics. Keep the random
+        // sequence for the existing unvoiced generator in sync.
+        (void)rand_gen();
+#if defined(CONDUIT_IMBE_663) || defined(CONDUIT_IMBE_664)
+        constexpr double dispersion = 0.06;
+#else
+        constexpr double dispersion = 0.2;
+#endif
+        const double cycles = dispersion * std::atan(0.55 * (i + 1));
+        ph_mem[i] = static_cast<UWord32>(std::round(4294967296. * cycles));
+#else
 		ph_mem[i] = L_deposit_h(rand_gen());
+#endif
 		vu_dsn_prev[i] = 0;
 	}
 
@@ -169,7 +187,13 @@ void imbe_vocoder_impl::v_synt(IMBE_PARAM *imbe_param, Word16 *snd)
 			continue;
 		}
 
-		if(i >=7 || freq_flag)
+#if defined(CONDUIT_IMBE_663) || defined(CONDUIT_IMBE_664)
+        // Crossfade distinct pitches, but keep all sustained harmonics
+        // on a continuous trajectory through smaller pitch changes.
+        if (freq_flag)
+#else
+        if (i >= 7 || freq_flag)
+#endif
 		{
 			s_ptr_aux     = (Word16 *)&ws[48];
 			L_ph_acc_aux  = ph_mem_prev[i];
@@ -211,6 +235,27 @@ void imbe_vocoder_impl::v_synt(IMBE_PARAM *imbe_param, Word16 *snd)
 			continue;
 		}
 
+#if defined(CONDUIT_IMBE_663) || defined(CONDUIT_IMBE_664)
+        // Follow the integrated pitch ramp, including the signed phase
+        // perturbation. Reduce to one cycle only after the wide calculation.
+        const double start = double(fund_freq_prev) * (i + 1);
+        const double delta = double(fund_freq - fund_freq_prev) * (i + 1);
+        const double drift = static_cast<Word32>(dph[i]);
+        const double a = std::max(0, int(sa_prev3[i]));
+        const double b = std::max(0, int(sa[i]));
+        const double diff = std::sqrt(a) - std::sqrt(b);
+        for (j = 0; j < FRAME; ++j) {
+            const double t = double(j) / FRAME;
+            const double u = std::min(1., std::max(0., (j - 5.) / 150.));
+            const double blend = u + 0.35 * u * (1. - u) * (2. * u - 1.);
+            // Blend square roots of the amplitudes to soften abrupt changes.
+            const double mag = a + blend * (b - a) - blend * (1. - blend) * diff * diff;
+            const auto advance = static_cast<int64_t>(j * (start + 0.5 * delta * t) + t * drift);
+            const UWord32 phase = ph_mem_prev[i] + static_cast<UWord32>(advance);
+            L_tmp = L_mult(static_cast<Word16>(mag + 0.5), cos_fxp(extract_h(phase)));
+            L_snd[j] = L_add(L_snd[j], L_shr(L_tmp, 1));
+        }
+#else
 		L_amp_step = L_mpy_ls(L_shr(L_deposit_h(sub(sa[i], sa_prev3[i])), 4 + 1), CNST_0_1_Q1_15); // (sa[i] - sa_prev3[i]) / 160, 1/160 = 0.1/16
 		L_amp_acc  = L_shr(L_deposit_h(sa_prev3[i]), 1);
 
@@ -234,6 +279,7 @@ void imbe_vocoder_impl::v_synt(IMBE_PARAM *imbe_param, Word16 *snd)
 			L_ph_acc += L_ph_step_prev;
 			L_ph_acc += L_tmp1;
 		}
+#endif
 	}
 
 	for(i = 0; i < FRAME; i++)

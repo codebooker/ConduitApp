@@ -880,12 +880,57 @@ final class Session implements Master.Listener {
     private void offer(short[] raw,boolean fill,byte[] m17,Arrival receipt){
         // Only the decoder owns the pitch history. A late decode from a
         // retired interval must not seed the next audible gap repair.
-        if(tailEpoch!=receipt.epoch){tail.clear();tailEpoch=receipt.epoch;}
+        if(tailEpoch!=receipt.epoch){
+            tail.clear();
+            if(imbe!=null)imbe.finishSpeaker(); // Discard the old output interval.
+            lastP25=null;
+            tailEpoch=receipt.epoch;
+        }
         boolean enabled=levelEnabled();
         enqueue(link.iax==null?tail.process(signal,leveling,raw,enabled,fill,m17)
             :measure(signal,leveling,raw,enabled,fill),receipt);
     }
+    private Block lastP25;
+    private void finishSpeaker(){
+        Block last=lastP25;
+        lastP25=null;
+        if(imbe==null||last==null||last.id!=stream||stream<=skippedThrough||silent||last.arrival.epoch!=playbackEpoch)return;
+        short[] rest=imbe.finishSpeaker();
+        if(rest!=null)queue.offer(new Block(stream,rest,last.queuedAt,startupMs,last.arrival));
+    }
+    // Ease loud DMR openings until the receive leveler has settled. Use the
+    // current 60 ms packet, without extra buffering or boosting background noise.
+    private double openingGain=1;
+    private void easeDmrOpening(short[] pcm){
+        if(sampleCount==0)openingGain=1;
+        if(sampleCount>=3200&&openingGain==1)return;
+        double energy=0;
+        for(short x:pcm)energy+=(double)x*x;
+        double rms=Math.sqrt(energy/pcm.length);
+        double strength=Math.clamp((3200-sampleCount)/1280.,0,1);
+        double goal=1-.18*strength*Math.clamp((rms-1650)/550,0,1);
+        int ramp=Math.min(80,pcm.length);
+        for(int i=0;i<pcm.length;i++){
+            double gain=i<ramp?openingGain+(goal-openingGain)*(i+1)/ramp:goal;
+            pcm[i]=(short)Math.round(pcm[i]*gain);
+        }
+        openingGain=goal;
+    }
     void enqueue(short[] samples,Arrival receipt){
+        // Match leveled receive paths before splitting replay and speaker audio.
+        // Meter input, unlevelled samples and microphone gain stay independent.
+        if(leveling!=null){
+            double trim=switch(mode){
+                case BRANDMEISTER,TGIF,FREE,SYSTEM_X,ADN,NXDN,YSF,DSTAR->0.97723722; // -0.2 dB
+                case P25->0.95499259; // -0.4 dB
+                default->1;
+            };
+            if(trim!=1){
+                samples=samples.clone();
+                if(mode==QuickTune.Mode.BRANDMEISTER||mode.network!=null)easeDmrOpening(samples);
+                for(int i=0;i<samples.length;i++)samples[i]=(short)Math.round(samples[i]*trim);
+            }
+        }
         if(clip.size()<8000*2*180){var bytes=pcm(samples,100);clip.write(bytes,0,Math.min(bytes.length,8000*2*180-clip.size()));}
         int prior=sampleCount;
         sampleCount+=samples.length;
@@ -897,7 +942,9 @@ final class Session implements Master.Listener {
         }
         long deficit=(now-firstQueued)/1_000_000L-prior/8;
         lateMs=Math.max(lateMs,(int)Math.min(240,deficit));
+        if(imbe!=null&&samples.length==160)samples=imbe.speaker(samples,ui.p25Noise);
         Block block=new Block(stream,samples,now,startupMs,receipt);
+        if(imbe!=null)lastP25=block;
         if(!queue.offer(block)){if(queue.poll()!=null)drops++;queue.offer(block);}
     }
     synchronized void skipCurrent(){
@@ -919,6 +966,7 @@ final class Session implements Master.Listener {
     void end(){
         finishPending();
         tail.clear();
+        finishSpeaker();
         signal.finishAudio();
         if(leveling!=null)leveling=new ReceiveLevel();
         if(decoder!=0){if(link.star!=null)Main.freeStar(decoder);else Main.freeDecoder(decoder);decoder=0;}

@@ -7,6 +7,7 @@ import static local.relay.voice.Conduit.*;
 // Swing owns the draft. The audio worker only sees immutable snapshots.
 final class MicPanel extends JPanel {
     final AudioTests test;
+    final JComboBox<?>[] centers=new JComboBox<?>[3];
     final JSlider[] bands=new JSlider[3];
     final JLabel advice=label("",14,MINT);
     final JCheckBox trial=new JCheckBox("Preview gain");
@@ -21,7 +22,7 @@ final class MicPanel extends JPanel {
         this.test=test;
         setOpaque(false);
         var strip=Skin.clear(new GridLayout(1,3,12,0));
-        String[] names={"Low · 300 Hz","Mid · 1.1 kHz","High · 2.6 kHz"};
+        String[] names={"Low","Mid","High"};
         for(int i=0;i<3;i++){
             var cell=Skin.clear(new BorderLayout());
             String name=names[i];
@@ -35,7 +36,15 @@ final class MicPanel extends JPanel {
                 value.setText(name+"   "+TransmitGain.labelDb(slider.getValue()));
                 if(!loading&&!slider.getValueIsAdjusting())changed();
             });
-            cell.add(value,BorderLayout.NORTH);cell.add(slider);strip.add(cell);
+            var center=new JComboBox<String>();
+            centers[i]=center;
+            for(int n=0;n<=SpeechEQ.LAST[i];n++)center.addItem(SpeechEQ.label(i,n));
+            center.setSelectedIndex(SpeechEQ.DEFAULT[i]);
+            center.getAccessibleContext().setAccessibleName(name+" frequency");
+            center.addActionListener(e->{if(!loading)changed();});
+            var header=Skin.clear(new BorderLayout(4,0));
+            header.add(value);header.add(center,BorderLayout.EAST);
+            cell.add(header,BorderLayout.NORTH);cell.add(slider);strip.add(cell);
         }
         add(strip);
         var top=Skin.clear(new BorderLayout(12,0));
@@ -52,16 +61,20 @@ final class MicPanel extends JPanel {
         add(actions,BorderLayout.SOUTH);
         load();
     }
-    int saved(){return test.app.prefs.getInt(MicCalibration.EQ,0)&4095;}
+    int saved(){return test.app.prefs.getInt(MicCalibration.EQ,0)&SpeechEQ.SETTINGS;}
     int profile(){
         int value=0;
-        for(int i=0;i<3;i++)value|=(bands[i].getValue()&15)<<(4*i);
+        for(int i=0;i<3;i++){
+            value|=(bands[i].getValue()&15)<<(4*i);
+            value=SpeechEQ.withIndex(value,i,centers[i].getSelectedIndex());
+        }
         return value;
     }
     void load(){setBands(saved());}
     void setBands(int value){
         loading=true;
         for(int i=0;i<3;i++){
+            centers[i].setSelectedIndex(SpeechEQ.index(value,i));
             int n=(value>>(i*4))&15;
             bands[i].setValue(n>7?n-16:n);
         }
@@ -113,6 +126,7 @@ final class MicPanel extends JPanel {
     void update(){
         boolean edit=editable();
         for(var b:bands)b.setEnabled(edit);
+        for(var center:centers)center.setEnabled(edit);
         flat.setEnabled(edit&&profile()!=0);
         save.setEnabled(edit&&profile()!=saved());
         trial.setEnabled(edit&&validReading()&&!applied);

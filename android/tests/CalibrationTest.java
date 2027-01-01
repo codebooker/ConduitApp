@@ -10,7 +10,7 @@ class CalibrationTest {
  short[] input=new short[bytes.length/2];
  ByteBuffer.wrap(bytes).order(ByteOrder.LITTLE_ENDIAN).asShortBuffer().get(input);
  for(int i=0;i<input.length;i++)input[i]=(short)(input[i]*.8);
- for(int profile:new int[]{0,0x666,0x32c}){
+ for(int profile:new int[]{0,0x666,0x32c,0x52a0232c}){
  MicSetup result=MicSetup.measure(input,profile,()->true);
  assert result.db!=99:result.result;
  try(PcmFilter.Trim trim=new PcmFilter.Trim(result.db,profile|4096)){

@@ -20,6 +20,13 @@
  * 02110-1301, USA.
  */
 
+#if defined(CONDUIT_IMBE_662) || defined(CONDUIT_IMBE_663) || defined(CONDUIT_IMBE_664)
+#include <algorithm>
+#include <cmath>
+#endif
+#if defined(CONDUIT_IMBE_664)
+#include <complex>
+#endif
 #include "P25Fixed.h"
 #include "imbe.h"
 #include "aux_sub.h"
@@ -45,6 +52,70 @@ void imbe_vocoder_impl::uv_synt_init(void)
 
 
 
+#if defined(CONDUIT_IMBE_664)
+// Construct the unvoiced part in floating point. Keep the packet timing
+// and overlap of the fixed-point receiver and round only at the PCM boundary.
+void imbe_vocoder_impl::uv_synt(IMBE_PARAM *p, Word16 *snd)
+{
+    using Bin = std::complex<double>;
+    constexpr double tau = 6.283185307179586;
+    constexpr int n = 256;
+    Bin x[n]{};
+    const double width = p->fund_freq * (n / 4294967296.);
+    if (width >= 1.) {
+        // Each harmonic covers approximately width bins. Normalize its
+        // power independently of pitch and preserve detail above 3.15 kHz.
+        const double scale = std::sqrt(4. / width);
+        for (int k = 1; k < n / 2; ++k) {
+            const int i = int(k / width + 0.5) - 1;
+            if (i < 0 || i >= p->num_harms || i >= NUM_HARMS_MAX || p->v_uv_dsn[i])
+                continue;
+            const double phase = tau * rand_gen() / 65536.;
+            (void)rand_gen(); // Retain two draws per bin as in the I/Q path.
+            const double edge = std::min(1., std::max(0., (k - 101.) / 12.));
+            const double gain = scale * (0.32 + 0.18 * edge);
+            x[k] = std::polar(gain * std::max(0, int(p->sa[i])), phase);
+        }
+    }
+
+    // Unnormalized inverse FFT of a one-sided spectrum. The real part
+    // is the sum of the individual cosines at their assigned amplitudes.
+    for (int i = 1, j = 0; i < n; ++i) {
+        int bit = n / 2;
+        while (j & bit) {
+            j ^= bit;
+            bit >>= 1;
+        }
+        j ^= bit;
+        if (i < j) std::swap(x[i], x[j]);
+    }
+    for (int len = 2; len <= n; len *= 2) {
+        const Bin step = std::polar(1., tau / len);
+        for (int start = 0; start < n; start += len) {
+            Bin w = 1.;
+            for (int k = start; k < start + len / 2; ++k) {
+                const Bin y = x[k + len / 2] * w;
+                x[k + len / 2] = x[k] - y;
+                x[k] += y;
+                w *= step;
+            }
+        }
+    }
+    const auto pcm = [](double y) {
+        return Word16(std::min(32767., std::max(-32768., std::round(y))));
+    };
+    for (int j = 0; j < FRAME; ++j) {
+        if (j < 56) snd[j] = uv_mem[j];
+        else if (j > 104) snd[j] = pcm(x[j - 32].real());
+        else {
+            const double t = (j - 55) / 50.;
+            const double mix = (1. - t) * uv_mem[j] + t * x[j - 32].real();
+            snd[j] = pcm(mix / std::hypot(1. - t, t));
+        }
+    }
+    for (int j = 0; j < 105; ++j) uv_mem[j] = pcm(x[128 + j].real());
+}
+#else
 void imbe_vocoder_impl::uv_synt(IMBE_PARAM *imbe_param, Word16 *snd)
 {
 	Cmplx16 Uw[FFTLENGTH];
@@ -133,7 +204,17 @@ void imbe_vocoder_impl::uv_synt(IMBE_PARAM *imbe_param, Word16 *snd)
 	index_b   = 48;
 	for(i = 56; i < 105; i++)
 	{
+#if defined(CONDUIT_IMBE_662) || defined(CONDUIT_IMBE_663) || defined(CONDUIT_IMBE_664)
+        // Independent noise blocks need a constant-power crossfade.
+        // Linear weights alone dip by 3 dB at every frame midpoint.
+        const double t = (i - 55) / 50.;
+        const double u = 1. - t;
+        const double x = snd[i] * u + shl(Uw[index_aux].re, 3) * t;
+        const double mix = std::round(x / std::sqrt(t*t + u*u));
+        snd[i] = static_cast<Word16>(std::min(32767., std::max(-32768., mix)));
+#else
 		snd[i] = extract_h(L_add(L_mult(snd[i], ws[index_b]), L_mult(shl(Uw[index_aux].re, 3), ws[index_a])));
+#endif
 
 		index_aux++;
 		index_a++;
@@ -144,3 +225,4 @@ void imbe_vocoder_impl::uv_synt(IMBE_PARAM *imbe_param, Word16 *snd)
 	for(i = 0; i < 105; i++)
 		uv_mem[i] = shl(Uw[index_aux++].re, 3);
 }
+#endif

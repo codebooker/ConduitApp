@@ -49,6 +49,61 @@ import XCTest
         .firstMatch.waitForExistence(timeout: 3))
     }
 
+    func testTabletDesk() throws {
+      let device = XCUIDevice.shared
+      defer { device.orientation = .portrait }
+      continueAfterFailure = false
+      let app = XCUIApplication()
+      app.launchArguments = ["-licensed", "YES", "-welcomed", "YES", "-listenOnly", "NO",
+        "-call", "N0XYZ", "-radioLayoutPreview", "-dmrDirectory", "NO", "-homeGrid", "EM10",
+        "-draftTest", "-tabletMapPreview"]
+      app.launch()
+      device.orientation = .landscapeLeft
+      guard app.frame.width >= 960 else { throw XCTSkip("Needs a wide iPad") }
+      let globe = app.buttons["Open contact globe"].firstMatch
+      func capture(_ name: String) {
+        let shot = XCTAttachment(screenshot: XCUIScreen.main.screenshot())
+        shot.name = name
+        shot.lifetime = .keepAlways
+        add(shot)
+      }
+      XCTAssertTrue(globe.waitForExistence(timeout: 6))
+      let talk = app.buttons["Hold to transmit"].firstMatch
+      XCTAssertTrue(talk.isHittable)
+      XCTAssertLessThan(app.buttons["Home"].firstMatch.frame.maxX, talk.frame.minX)
+      XCTAssertLessThan(talk.frame.maxX, globe.frame.minX)
+      XCTAssertTrue(app.staticTexts["N0ABC · FN31"].firstMatch.waitForExistence(timeout: 3))
+      XCTAssertTrue(app.buttons["View all recently heard"].firstMatch.isHittable)
+      XCTAssertTrue(app.buttons["RECEIVING"].exists)
+      capture("Landscape")
+      app.buttons["Favorites"].firstMatch.tap()
+      XCTAssertTrue(app.buttons["Edit"].firstMatch.isHittable)
+      capture("Favorites")
+      app.buttons["Logbook"].firstMatch.tap()
+      XCTAssertTrue(globe.waitForExistence(timeout: 3))
+      capture("Logbook")
+      app.buttons["Settings"].firstMatch.tap()
+      app.buttons["Radio"].firstMatch.tap()
+      capture("Settings")
+      XCTAssertTrue(app.buttons.matching(NSPredicate(format: "label BEGINSWITH 'Push to talk'")).firstMatch.exists)
+      app.buttons["Home"].firstMatch.tap()
+      globe.tap()
+      XCTAssertTrue(app.navigationBars.buttons.firstMatch.waitForExistence(timeout: 4))
+      app.navigationBars.buttons.firstMatch.tap()
+      device.orientation = .portrait
+      XCTAssertTrue(globe.waitForNonExistence(timeout: 5))
+      XCTAssertTrue(talk.isHittable)
+      XCTAssertTrue(app.buttons["RECEIVING"].exists)
+      device.orientation = .landscapeLeft
+      app.launchArguments += ["-radioWindow", "960", "500"]
+      app.launch()
+      XCTAssertTrue(globe.waitForExistence(timeout: 5))
+      XCTAssertTrue(talk.isHittable)
+      XCTAssertTrue(app.buttons["Disconnect"].firstMatch.isHittable)
+      XCTAssertTrue(app.buttons["View all recently heard"].firstMatch.isHittable)
+      capture("CompactDesk")
+    }
+
     func testWindowChanges() throws {
       continueAfterFailure = false
       let app = XCUIApplication()
@@ -67,7 +122,11 @@ import XCTest
         for name in ["Skip", "Mute", "Disconnect", "Home", "Favorites", "Logbook", "Settings"] {
           let button = app.buttons[name].firstMatch
           XCTAssertTrue(button.isHittable, name)
-          XCTAssertLessThanOrEqual(talk.frame.maxY, button.frame.minY, name)
+          if app.buttons["Open contact globe"].firstMatch.exists && ["Home", "Favorites", "Logbook", "Settings"].contains(name) {
+            XCTAssertLessThan(button.frame.maxX, talk.frame.minX, name)
+          } else {
+            XCTAssertLessThanOrEqual(talk.frame.maxY, button.frame.minY, name)
+          }
         }
       }
       device.orientation = .portrait

@@ -364,7 +364,7 @@ final class Incoming {
         boolean reopened;
         boolean interruptedByCall;
         ReceiveLevel level;
-        java.util.function.BooleanSupplier levelSetting;
+        java.util.function.BooleanSupplier levelSetting,p25Setting;
         short[] pending;
         // Keep the original frame until Android accepts the last sample.
         // Leveling and speaker boost each return a separate output buffer.
@@ -400,8 +400,13 @@ final class Incoming {
             decoded=replay||gap?null:raw;
             pending=level==null?pcm:mixed!=null?levelMixed(pcm):
                 gap?level.concealed(pcm):level.apply(pcm,voiceMask);
+            if(!replay&&imbe!=null&&p25Setting!=null&&pending!=null&&pending.length==160)
+                pending=imbe.speaker(pending,p25Setting.getAsBoolean());
             voiceMask=0;
             return pcm;
+        }
+        short[] finishP25(){
+            return replay||imbe==null?null:imbe.finishSpeaker();
         }
         short[] recover(short[] pcm){
             if(call.m17&&pcm!=null&&!call.high)Codec2.softenPeaks(pcm);
@@ -447,6 +452,7 @@ final class Incoming {
                 // Never extend old pitch across a skipped backlog or a
                 // long silence, even if the next item is itself a gap.
                 if(written>0&&(call.dropped!=priorDrops||call.polledAt-priorArrival>=Call.MAX_AGE_MS)){
+                    finishP25();
                     previous=null;
                     fading=true;
                 }
@@ -459,6 +465,7 @@ final class Incoming {
         boolean discardExpired(){
             if(replay||(pending==null&&encoded==null)||!call.expiredFrame())return false;
             encoded=mixed=null;
+            finishP25();
             decoded=pending=previous=null;
             offset=voiceMask=0;
             padded=false;
@@ -661,6 +668,7 @@ final class Incoming {
     private Background away;
     volatile boolean lighterM17;
     volatile boolean levelPlayback;
+    volatile boolean p25Noise=true;
     private volatile int stream;
     private volatile java.util.function.BooleanSupplier playbackGuard;
     private void transferPlayback(){
@@ -874,6 +882,7 @@ final class Incoming {
             });
             playback.lighter=lighter;
             playback.levelSetting=()->levelPlayback;
+            playback.p25Setting=()->p25Noise;
             String reason=null;
             boolean completed=false;
             long decoder=c.iax||c.p25||c.ysf||c.nxdn||c.m17?0:c.station==null?Main.newDecoder():Main.starDecoder();

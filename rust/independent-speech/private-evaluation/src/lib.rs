@@ -882,3 +882,6 @@ pub mod probe;
 pub mod alias;
 pub mod dstar_tx;
 pub mod dstar_rx;
+
+#[cfg(feature = "p25-rust")]
+pub mod p25;

@@ -3,6 +3,8 @@ mod carriers;
 use super::*;
 use std::cell::Cell;
 
+const P25_PULSE: u16 = 705;
+
 pub struct Receiver {
     baseline: Decoder,
     mask: u8,
@@ -53,10 +55,10 @@ fn reorder_prba(mut v: Indices, swap_only: bool) -> Indices {
     v
 }
 
-const TRAJECTORY_TRIALS: [u16; 45] = [
+const TRAJECTORY_TRIALS: [u16; 51] = [
     257, 261, 273, 285, 289, 297, 312, 314, 322, 323, 332, 333, 334, 335, 336, 337, 340, 348, 352,
     354, 356, 358, 374, 390, 402, 404, 407, 419, 427, 431, 440, 453, 461, 475, 485, 492, 565, 569,
-    583, 620, 624, 634, 636, 639, 644,
+    583, 620, 624, 634, 636, 639, 644, 645, 646, 651, 652, 653, 654,
 ];
 
 impl Receiver {
@@ -397,7 +399,7 @@ impl Excitation {
         }
     }
     pub(super) fn mix(&mut self, hz: f64, amps: &[f64; 56], noise: &[f64; 240]) -> [f64; 160] {
-        self.mix_profile::<false>(hz, amps, noise)
+        self.mix_profile::<false, false>(hz, amps, noise, 0.)
     }
     pub(super) fn mix_dstar(
         &mut self,
@@ -405,13 +407,23 @@ impl Excitation {
         amps: &[f64; 56],
         noise: &[f64; 240],
     ) -> [f64; 160] {
-        self.mix_profile::<true>(hz, amps, noise)
+        self.mix_profile::<true, false>(hz, amps, noise, 0.)
     }
-    fn mix_profile<const DSTAR: bool>(
+    pub(super) fn mix_star_656(
         &mut self,
         hz: f64,
         amps: &[f64; 56],
         noise: &[f64; 240],
+        native: f64,
+    ) -> [f64; 160] {
+        self.mix_profile::<true, true>(hz, amps, noise, native)
+    }
+    fn mix_profile<const DSTAR: bool, const SHORT_BLEND: bool>(
+        &mut self,
+        hz: f64,
+        amps: &[f64; 56],
+        noise: &[f64; 240],
+        native: f64,
     ) -> [f64; 160] {
         let was_voiced = self.harmonics.iter().any(|&x| x != 0.);
         let now_voiced = amps.iter().any(|&x| x != 0.);
@@ -421,7 +433,10 @@ impl Excitation {
         for (j, y) in out.iter_mut().enumerate() {
             let angle = PI * ((j as f64 + 0.5) / 160.).min(0.5);
             let (s, c) = angle.sin_cos();
-            let mix = if DSTAR {
+            let mix = if SHORT_BLEND {
+                let t = ((j as f64 + 0.5) / (110. - 15. * native)).min(1.);
+                t + 0.5 * native * t * (1. - t) * (2. * t - 1.)
+            } else if DSTAR {
                 ((j as f64 + 0.5) / 120.).min(1.)
             } else {
                 s * s
@@ -818,5 +833,62 @@ fn trajectory_wire_equivalence() {
                 assert_eq!(raw.decode49(&[2; 49]), [0; 160]);
             }
         }
+    }
+}
+
+#[cfg(feature = "dstar-658")]
+#[derive(Default)]
+pub(super) struct StarVoice(carriers::Carriers);
+
+#[cfg(feature = "dstar-658")]
+impl StarVoice {
+    pub(super) fn render(
+        &mut self,
+        hz: f64,
+        voiced: [f64; 56],
+        shape: &[f64],
+        noise: &[f32; 40],
+    ) -> Samples {
+        self.0.profile = if cfg!(feature = "dstar-661") { 661 } else { 654 };
+        let mut angles = carriers::tract(shape);
+        // Let lower harmonics follow the vocal tract more closely for deep
+        // voices. Keep the 658 pulse timing and upper partials intact.
+        if cfg!(feature = "dstar-659") {
+            for (i, angle) in angles.iter_mut().enumerate() {
+                let f = (i + 1) as f64 * hz;
+                *angle *= 1.
+                    + 0.23 * ((140. - hz) / 30.).clamp(0., 1.) * ((1600. - f) / 550.).clamp(0., 1.);
+                if cfg!(feature = "dstar-660") {
+                    // Concentrate the lower harmonics within each pulse
+                    // without shifting the fundamental frequency.
+                    let deep = ((165. - hz) / 55.).clamp(0., 1.);
+                    *angle += 0.88 * deep * (f / 200.).atan();
+                }
+            }
+        }
+        self.0.excitation(241, hz, voiced, angles, [0.; 280], noise)
+    }
+}
+
+#[cfg(feature = "p25-rust")]
+#[derive(Default)]
+pub(super) struct FullRateVoice(carriers::Carriers);
+
+#[cfg(feature = "p25-rust")]
+impl FullRateVoice {
+    pub(super) fn render(
+        &mut self,
+        hz: f64,
+        voiced: [f64; 56],
+        shape: &[f64],
+        noise: &[f32; 40],
+    ) -> Samples {
+        // Offset part of the vocal tract phase to concentrate each pulse.
+        self.0.profile = P25_PULSE;
+        let mut phase = carriers::tract(shape);
+        for angle in &mut phase {
+            *angle *= -0.24;
+        }
+        self.0.excitation(241, hz, voiced, phase, [0.; 280], noise)
     }
 }

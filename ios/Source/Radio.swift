@@ -249,7 +249,7 @@ final class Codec {
     _ dmr: Bool, p25: Bool = false, m17: Bool = false, linear: Bool = false,
     iaxPreview: Bool = false, echoPreview: Bool = false, lighterPreview: Bool? = nil
   ) {
-    // DMR and both reflector modes use 9-byte words. Use the corrected word order and receiver 583 before protocol-specific framing.
+    // DMR and both reflector modes use 9-byte words. Use the corrected word order and receiver 654 before protocol-specific framing.
     receiveProfile = dmr ? 2 : 1
     self.iaxPreview = iaxPreview
     gsmPreview = echoPreview ? InternetVoice() : nil
@@ -294,6 +294,16 @@ final class Codec {
   func decode(_ bytes: Bytes) -> [Float] {
     decodePCM(bytes).map { Float($0) / 32768 }
   }
+  func filterP25(_ pcm: inout [Int16], enabled: Bool) {
+    guard p25, let rx, pcm.count == 160 else { return }
+    conduit_p25_listen(rx, &pcm, enabled ? 1 : 0)
+  }
+  func finishP25() -> [Float] {
+    guard p25, let rx else { return [] }
+    var tail = [Int16](repeating: 0, count: 80)
+    guard conduit_p25_finish(rx, &tail) == 80 else { return [] }
+    return tail.map { Float($0) / 32768 }
+  }
   func decodePCM(_ bytes: Bytes) -> [Int16] {
     // Only explicit erasure markers may omit a frame. Validate before any native call.
     let erasure = bytes.isEmpty && (width == 9 || width == 11)
@@ -337,7 +347,8 @@ final class ReceiveLevel {
     state = lighterM17 ? rx_create_lighter_m17() : rx_create()
   }
   deinit { rx_destroy(state) }
-  func playback(_ pcm: inout [Int16], mask: UInt8, concealed: Bool, highM17: Bool = false, repairs: [Range<Int>] = []) -> [Float] {
+  func playback(_ pcm: inout [Int16], mask: UInt8, concealed: Bool, highM17: Bool = false, repairs: [Range<Int>] = [],
+                p25Codec: Codec? = nil, p25Noise: Bool = false) -> [Float] {
     precondition(pcm.count == 160)
     var output = [Int16](repeating: 0, count: 160)
     if highM17 && !concealed && repairs.isEmpty {
@@ -355,6 +366,7 @@ final class ReceiveLevel {
       }
       if start < 160 { rx_iax_run(state, &pcm, &output, Int32(start), Int32(160 - start), 0) }
     }
+    p25Codec?.filterP25(&output, enabled: p25Noise)
     return output.map { Float($0) / 32768 }
   }
 }

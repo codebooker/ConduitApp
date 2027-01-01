@@ -10,6 +10,8 @@ pub struct Horizon {
     extra: usize,
     shift: u8,
     stagger: u8,
+    #[cfg(feature = "pitch-trial-650")]
+    scout_pitches: [Option<f64>; 5],
 }
 impl Horizon {
     pub fn margin(id: u8) -> Option<Self> {
@@ -152,14 +154,23 @@ impl Horizon {
             extra,
             shift: 0,
             stagger: 0,
+            #[cfg(feature = "pitch-trial-650")]
+            scout_pitches: [None; 5],
         })
     }
     pub fn push(&mut self, s: Samples) -> Option<Indices> {
         self.queue.push_back(s);
         let n = self.queue.len();
         if self.extra != 0 && n >= 2 {
-            self.scout
-                .encode79(&self.queue[n - 2], self.queue.back(), 0);
+            let _word = self.scout.encode79(&self.queue[n - 2], self.queue.back(), 0);
+            #[cfg(feature = "pitch-trial-650")]
+            if self.live.encoder.joint == 9 && self.extra == 2 {
+                // The existing scout is two frames ahead of the live encoder.
+                // Keep unvoiced slots so the middle stays aligned with now.
+                self.scout_pitches.rotate_left(1);
+                self.scout_pitches[4] = pitch_center(_word.pitch)
+                    .filter(|_| voiced(_word.voicing as usize, 250.));
+            }
         }
         if n >= self.extra + 2 {
             self.emit()
@@ -201,6 +212,10 @@ impl Horizon {
         let id = self.live.encoder.modulation.as_ref()?.beam;
         if id == 0 || self.queue.is_empty() {
             return Some(self.live.encode79(&now, self.queue.front(), 0));
+        }
+        #[cfg(feature = "pitch-trial-650")]
+        if self.live.encoder.joint == 9 && self.extra == 2 && self.queue.len() == 3 {
+            self.live.adjacent = Some(self.scout_pitches);
         }
         let branch = self.live.fork_blend();
         let winner = self.live.encode79(&now, self.queue.front(), 0);

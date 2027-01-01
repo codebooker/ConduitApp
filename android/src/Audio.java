@@ -476,6 +476,16 @@ final class Audio implements AutoCloseable {
                 playback.sampleUnderruns(previous,underruns);
                 call.playbackReport=playback.playbackReport(playback.underruns);
             }
+            short[] tail=playback.finishP25();
+            if(tail!=null){
+                check(true);
+                tail=Speaker.voice(tail,builtInSpeaker(),boost);
+                for(int at=0;at<tail.length;){
+                    int n=sink.write(tail,at);
+                    if(n<=0)break;
+                    at+=n;
+                }
+            }
             draining=true;
             sink.drain();
         }finally{

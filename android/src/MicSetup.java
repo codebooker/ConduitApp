@@ -11,7 +11,7 @@ final class MicSetup {
     static final int NONE=99;
     private static final String EQ="speechEQ", AUTO="calibratedGain";
     private static SharedPreferences prefs(Context c){return c.getSharedPreferences("audio",0);}
-    static int profile(Context c){return prefs(c).getInt(EQ,0)&4095;}
+    static int profile(Context c){return prefs(c).getInt(EQ,0)&SpeechEQ.SETTINGS;}
     static PcmFilter.Trim live(Context c,TxGain mode){
         int db=mode.read(c);
         return trim(c,db,profile(c),false);
@@ -60,29 +60,48 @@ final class MicSetup {
         LinearLayout box=m.box(false);
         int pad=m.dp(20);box.setPadding(pad,pad,pad,0);
         int[] draft={m.testEQ};
-        String[] names={"Low · 300 Hz","Mid · 1.1 kHz","High · 2.6 kHz"};
+        String[] names={"Low","Mid","High"};
+        SeekBar[] centers=new SeekBar[3];
         SeekBar[] bars=new SeekBar[3];
         for(int i=0;i<3;i++){
-            final int shift=i*4;
+            final int band=i,shift=i*4;
+            String name=names[i];
+            TextView hz=new TextView(m);
+            box.addView(hz);
+            SeekBar center=centers[i]=new SeekBar(m);
+            center.setMax(SpeechEQ.LAST[i]);
+            center.setContentDescription(name+" frequency");
+            center.setOnSeekBarChangeListener(new SeekBar.OnSeekBarChangeListener(){
+                public void onStartTrackingTouch(SeekBar s){}
+                public void onStopTrackingTouch(SeekBar s){}
+                public void onProgressChanged(SeekBar s,int n,boolean user){
+                    draft[0]=SpeechEQ.withIndex(draft[0],band,n);
+                    hz.setText(name+" frequency   "+SpeechEQ.label(band,n));
+                    if(android.os.Build.VERSION.SDK_INT>=30)s.setStateDescription(SpeechEQ.label(band,n));
+                }
+            });
+            center.setProgress(SpeechEQ.index(draft[0],i));
+            hz.setText(name+" frequency   "+SpeechEQ.label(i,center.getProgress()));
+            box.addView(center,-1,m.dp(48));
             TextView label=new TextView(m);
             box.addView(label);
             SeekBar bar=bars[i]=new SeekBar(m);
             bar.setMax(12);box.addView(bar,-1,m.dp(48));
-            bar.setContentDescription(names[i]);
-            String name=names[i];
+            bar.setContentDescription(name+" gain");
             bar.setOnSeekBarChangeListener(new SeekBar.OnSeekBarChangeListener(){
                 public void onStartTrackingTouch(SeekBar s){}
                 public void onStopTrackingTouch(SeekBar s){}
                 public void onProgressChanged(SeekBar s,int n,boolean user){
                     draft[0]=(draft[0]&~(15<<shift))|(((n-6)&15)<<shift);
-                    label.setText(name+"   "+TxGain.label(n-6));
+                    label.setText(name+" gain   "+TxGain.label(n-6));
+                    if(android.os.Build.VERSION.SDK_INT>=30)s.setStateDescription(TxGain.label(n-6));
                 }
             });
             int v=(draft[0]>>shift)&15;
             bar.setProgress(6);bar.setProgress(6+Math.max(-6,Math.min(6,v>7?v-16:v)));
         }
         Button reset=new Button(m);reset.setText("Reset to flat");
-        reset.setOnClickListener(v->{for(SeekBar b:bars)b.setProgress(6);});box.addView(reset);
+        reset.setOnClickListener(v->{for(int i=0;i<3;i++){bars[i].setProgress(6);centers[i].setProgress(SpeechEQ.DEFAULT[i]);}});box.addView(reset);
         TextView tip=new TextView(m);tip.setText("Preview, then tap a mode to hear the same phrase. Save EQ keeps your current gains.");box.addView(tip);
         ScrollView scroll=new ScrollView(m);scroll.addView(box);
         new AlertDialog.Builder(m).setTitle("Transmit EQ").setView(scroll)

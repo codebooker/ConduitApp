@@ -19,7 +19,7 @@ struct RadioSpace {
     }()
   #endif
 
-  init(_ proxy: GeometryProxy) {
+  init(_ proxy: GeometryProxy, singleColumn: Bool = false) {
     var fold: CGRect?
     if #available(iOS 27.1, *) {
       fold = proxy.reservedRegions(kind: .division).first?.frame
@@ -31,10 +31,10 @@ struct RadioSpace {
         fold = CGRect(x: 0, y: proxy.size.height / 2 - 20, width: proxy.size.width, height: 40)
       }
     #endif
-    self.init(size: proxy.size, fold: fold)
+    self.init(size: proxy.size, fold: fold, singleColumn: singleColumn)
   }
 
-  init(size: CGSize, fold: CGRect?) {
+  init(size: CGSize, fold: CGRect?, singleColumn: Bool = false) {
     let width = size.width
     let short = size.height < 340
     maximumWidth = fold == nil ? min(width, 1100) : width
@@ -46,7 +46,7 @@ struct RadioSpace {
       leftWidth = nil
       topHeight = fold.minY - 8
       gap = fold.height + 16
-    } else if width >= (short ? 520 : 720), fold == nil {
+    } else if !singleColumn, width >= (short ? 520 : 720), fold == nil {
       gap = short ? 12 : 20
       leftWidth = floor((maximumWidth - 32 - gap) / 2)
       topHeight = nil

@@ -108,6 +108,13 @@ public final class MacReflectorTest {
             assert block.samples().length==8*m.interval()&&block.id()==stream;
             for(short sample:block.samples())energy+=(long)sample*sample;
         }
+        // The final half-frame drains the speaker overlap only. It must
+        // never extend the dry replay or appear on another mode.
+        boolean filtered=m.p25!=null&&app.p25Noise;
+        if(filtered){
+            var tail=session.queue.poll(2,TimeUnit.SECONDS);
+            assert tail!=null&&tail.id()==stream&&tail.samples().length==80;
+        }
         assert energy>0&&session.drops==0&&session.queue.poll(150,TimeUnit.MILLISECONDS)==null;
         assert session.speaker.isEmpty()&&session.stream==stream;
         SwingUtilities.invokeAndWait(()->{

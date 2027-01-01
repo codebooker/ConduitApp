@@ -13,11 +13,11 @@ See [platform availability](https://conduitradio.app/#beta) and [beta terms](BET
 
 | Directory | Contents |
 | --- | --- |
-| [android](android/) | Android 0.1157.0 (1181), Java and native audio code for ARM64 |
-| [ios](ios/) | iPhone and iPad 0.580 (580), Swift app and widget extension |
-| [windows](windows/) | Windows 1.0.59, x64 beta |
-| [macos](macos/) | macOS 0.103.0, Apple silicon beta |
-| [rust](rust/) | Voice processing for DMR, D-STAR, System Fusion and NXDN |
+| [android](android/) | Android 0.1159.0 (1183), Java and native audio code for ARM64 |
+| [ios](ios/) | iPhone and iPad 0.584 (584), Swift app and widget extension |
+| [windows](windows/) | Windows 1.0.60, x64 beta |
+| [macos](macos/) | macOS 0.105.0, Apple silicon beta |
+| [rust](rust/) | Voice processing for DMR, D-STAR, System Fusion, NXDN and P25 |
 | [shared/whisper](shared/whisper/) | whisper.cpp 1.9.6 source subset for on-device transcription |
 
 Live caller lookups start enabled on all four platforms. RadioID receives heard IDs or call signs. NXDN uses a downloaded list. Search Settings for RadioID to change lookup preferences. Existing opt-outs are preserved. While connected to DMR, open the receive stats to see server ping in milliseconds.

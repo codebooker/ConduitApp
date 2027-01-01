@@ -20,11 +20,15 @@ struct VoiceEQ {
     double reduction=1;
     bool protect;
     explicit VoiceEQ(int profile):protect(profile&4096){
-        const int hz[]={300,1100,2600};
+        // SpeechEQ.java stores one-based indices above the peak guard bit.
+        constexpr int defaults[]={300,1100,2600}, first[]={100,500,1600};
+        constexpr int step[]={25,50,50}, last[]={24,32,40};
         for(int i=0;i<3;i++){
             int db=(profile>>(4*i))&15;
             if(db>7)db-=16;
-            if(db&&abs(db)<=6)bands[count++].setup(hz[i],db);
+            const int index=int((unsigned(profile)>>(13+6*i))&63)-1;
+            const int hz=index>=0&&index<=last[i]?first[i]+index*step[i]:defaults[i];
+            if(db&&abs(db)<=6)bands[count++].setup(hz,db);
         }
     }
     double process(double x){

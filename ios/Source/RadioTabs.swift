@@ -234,3 +234,38 @@ struct StationSummary: Sendable {
     return result
   }
 }
+
+struct StationRail: View {
+  @Binding var page: Int
+  var body: some View {
+    VStack(spacing: 8) {
+      Image("Wordmark").resizable().scaledToFit().frame(width: 130, height: 50)
+        .accessibilityLabel("Conduit")
+      ForEach(RadioGlyph.allCases.dropLast(), id: \.rawValue) { glyph in
+        let selected = page == glyph.rawValue
+        Button { page = glyph.rawValue } label: {
+          HStack(spacing: 10) {
+            glyph
+            Text(glyph.title).font(.headline).lineLimit(1).minimumScaleFactor(0.75)
+          }
+          .padding(.horizontal, 12)
+          .frame(maxWidth: .infinity, minHeight: 54, alignment: .leading)
+          .foregroundStyle(selected ? mint : radioMuted)
+          .background(selected ? Color(red: 0.07, green: 0.24, blue: 0.23) : .clear,
+                      in: RoundedRectangle(cornerRadius: 12))
+          .contentShape(Rectangle())
+        }.buttonStyle(.plain).accessibilityLabel(glyph.title)
+          .accessibilityAddTraits(selected ? .isSelected : [])
+          .keyboardShortcut(KeyEquivalent(Character(String(glyph.rawValue + 1))), modifiers: .command)
+      }
+      Spacer()
+      TimelineView(.everyMinute) { context in
+        VStack(alignment: .leading, spacing: 8) {
+          Text(context.date, format: .dateTime.weekday().month().day()).foregroundStyle(radioMuted)
+          Text(context.date, style: .time).font(.title2.bold())
+          Text(utc.string(from: context.date))
+        }.monospacedDigit().frame(maxWidth: .infinity, alignment: .leading)
+      }.padding(12)
+    }.padding(.horizontal, 10).frame(width: 180).background(card.ignoresSafeArea())
+  }
+}

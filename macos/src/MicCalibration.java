@@ -8,7 +8,7 @@ final class MicCalibration {
     static final int NONE=99;
     static final String EQ="speechEQ", AUTO="calibratedGain";
     static int profile(Preferences prefs,int db){
-        return (prefs.getInt(EQ,0)&4095)|(prefs.getInt(AUTO,NONE)==db?4096:0);
+        return (prefs.getInt(EQ,0)&SpeechEQ.SETTINGS)|(prefs.getInt(AUTO,NONE)==db?4096:0);
     }
     final int db;
     final String result;

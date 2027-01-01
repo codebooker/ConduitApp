@@ -148,10 +148,10 @@ final class AudioTests extends JPanel {
             case FILTERED->reference.title+" input";
             case DIRECT,ASL->"G.711 µ-law";
             case GSM->"GSM";
-            case PROJECT25->"IMBE";
+            case PROJECT25->"IMBE · TX23";
             case HIGH,LOW->lighter.isSelected()?"Codec2 · Lighter":"Codec2";
-            case STAR->"Rust Star";
-            case NX,BM,YSF->"Rust 583";
+            case STAR->"Rust Star 661";
+            case NX,BM,YSF->"Rust 650/654";
         };
     }
     String name(){return selected.title+(selected.m17()&&lighter.isSelected()?" · Lighter":"");}

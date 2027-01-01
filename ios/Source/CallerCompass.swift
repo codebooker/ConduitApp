@@ -21,6 +21,11 @@ struct BearingRequest: Equatable {
   private var retryService: ContinuousClock.Instant?
   private var failed = [String: ContinuousClock.Instant]()
   private var revision = 0
+  // A timed compass card may disappear while the station is still speaking.
+  func liveGrid(_ call: String, session: UUID) -> Maidenhead? {
+    guard self.session == session, current?.call == call, current?.lookup == true else { return nil }
+    return estimates[call]
+  }
   func cityHint(_ call: String) -> Maidenhead? {
     if let hint = estimates[call], hint.city { return hint }
     return current?.call == call ? current?.city : nil
@@ -298,6 +303,8 @@ struct GridEditor: View {
       precondition(model.display?.mapLabel == "JO59AX")
       upgrade.cancel()
       await upgrade.value
+      precondition(model.liveGrid(pin.call, session: pin.session)?.code == "JO59AX")
+      precondition(model.liveGrid(pin.call, session: UUID()) == nil)
       var session = UUID()
       func make(_ call: String, _ grid: String? = nil, lookup: Bool = true) -> BearingRequest {
         BearingRequest(

@@ -10,6 +10,15 @@ final class Imbe implements AutoCloseable {
     private static native void destroy(long handle);
     private static native byte[] compress(long handle,short[] pcm);
     private static native short[] expand(long handle,byte[] bits);
+    private static native short[] listen(long handle,short[] pcm,boolean enabled);
+    synchronized short[] speaker(short[] pcm,boolean enabled){
+        if(handle==0||encoder||pcm==null||pcm.length!=160)throw new IllegalStateException();
+        short[] result=listen(handle,pcm,enabled);
+        return result==null?pcm:result;
+    }
+    synchronized short[] finishSpeaker(){
+        return handle==0||encoder?null:listen(handle,null,false);
+    }
     private final boolean encoder;
     private long handle;
     Imbe(boolean tx){
@@ -33,8 +42,7 @@ final class Imbe implements AutoCloseable {
     @Override public synchronized void close(){
         if(handle!=0){destroy(handle);handle=0;}
     }
-    // The 621-sample analysis buffer puts the new samples at 461..620,
-    // while the FFT consumes 40..260. Drain the encoder and synthesis overlap.
+    // Keep the existing end-of-call padding for preview and wire timing.
     static final int TAIL=4;
     static short[] compare(short[] input,BooleanSupplier current){
         if(input==null||input.length==0)throw new IllegalArgumentException();

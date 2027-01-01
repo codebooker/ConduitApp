@@ -51,6 +51,8 @@ pub(super) struct Epochs {
     hp: [f64; 2],
     breath: [f64; 2],
     shelf: [f64; 2],
+    deep_voice: f64,
+    shelf_mix: f64,
     prior: [f64; 10],
 }
 impl Default for Epochs {
@@ -71,6 +73,8 @@ impl Default for Epochs {
             hp: [0.; 2],
             breath: [0.; 2],
             shelf: [0.; 2],
+            deep_voice: 0.,
+            shelf_mix: 0.,
             prior: [0.; 10],
         }
     }
@@ -188,7 +192,7 @@ impl Epochs {
         ((b as f32 - center + 4.) / 8.).clamp(0., 1.)
     }
     fn unvoiced(&mut self, kind: usize, power: &[f32; 40], out: &mut [f64; 280]) {
-        self.unvoiced_profile(kind, power, out, 0);
+        self.unvoiced_profile(kind, power, out, 0, 0.);
     }
     fn unvoiced_profile(
         &mut self,
@@ -196,6 +200,7 @@ impl Epochs {
         power: &[f32; 40],
         out: &mut [f64; 280],
         profile: u16,
+        depth: f64,
     ) {
         // A fresh white sequence is filtered continuously by the old and new
         // impulse responses. The two branches share the same history.
@@ -208,6 +213,8 @@ impl Epochs {
                 *tap += f64::from(a) * ((b as f64 + 0.5) * x).cos();
             }
             *tap *= match kind {
+                // A lighter taper retains narrower peaks in breath and fricatives.
+                195..=208 if profile == 651 => 1. - 0.12 * (1. - x.cos()),
                 195..=208 => 0.8 + 0.2 * x.cos(),
                 _ => 0.54 + 0.46 * x.cos(),
             };
@@ -273,6 +280,8 @@ impl Epochs {
             } else {
                 t
             };
+            // Steepen the filter transition without shifting its midpoint.
+            let t = t + depth * 0.65 * t * (1. - t) * (2. * t - 1.);
             out[j] = 0.;
             for k in 0..81 {
                 out[j] += white[j + k] * (self.filter[k] * (1. - t) + t * taps[k]);
@@ -430,7 +439,7 @@ impl Carriers {
         out.map(|y| (soft_peak(y as f32) * 32768.).round() as i16)
     }
 
-    pub(super) fn excitation(
+    pub(in crate::receive) fn excitation(
         &mut self,
         kind: usize,
         hz: f64,
@@ -439,15 +448,54 @@ impl Carriers {
         mut noise: [f64; 280],
         bands: &[f32; 40],
     ) -> Samples {
-        if self.profile >= 340 {
+        // Keep the 651 pulse and filter timing for the later texture trials.
+        let profile = match self.profile {
+            652..=654 | 661 | P25_PULSE => 651,
+            other => other,
+        };
+        if profile >= 340 {
             let state = self.epochs.get_or_insert_with(|| Box::default());
-            state.unvoiced_profile(241, bands, &mut noise, self.profile);
-            if self.profile >= 427 {
+            // Track sustained low voicing across consonants. No pitch
+            // changes or additional frames are needed for the noise envelope.
+            let depth = if matches!(self.profile, 654 | 661 | P25_PULSE) {
+                if amp[0] > 0. {
+                    let low = ((160. - hz) / 40.).clamp(0., 1.);
+                    state.deep_voice += 0.045 * (low - state.deep_voice);
+                }
+                ((state.deep_voice - 0.52) / 0.22).clamp(0., 1.)
+            } else {
+                0.
+            };
+            state.unvoiced_profile(241, bands, &mut noise, profile, depth);
+            if profile >= 427 {
                 // Keep the fundamental intact while removing low-frequency noise.
                 Epochs::highpass(&mut state.breath, 155., &mut noise[..160]);
             }
-            let mut out = if self.profile >= 348 {
+            if depth > 0. {
+                // Restore short bursts in breath and fricatives by comparing
+                // 6 ms and 15 ms energy windows within the current frame.
+                // Taper to unity at both boundaries to avoid a 50 Hz step.
+                let mut energy = [0.; 161];
+                for i in 0..160 {
+                    energy[i + 1] = energy[i] + noise[i] * noise[i];
+                }
+                for (i, x) in noise[..160].iter_mut().enumerate() {
+                    let level = |radius: usize| {
+                        let a = i.saturating_sub(radius);
+                        let b = (i + radius + 1).min(160);
+                        (energy[b] - energy[a]) / (b - a) as f64
+                    };
+                    let short = level(24);
+                    let long = level(60);
+                    let contrast = (short - long) / (short + long + 1e-14);
+                    let edge = (i.min(159 - i) as f64 / 16.).min(1.);
+                    *x *= 1. + 0.24 * depth * edge * (contrast - 0.06);
+                }
+            }
+            let mut out = if profile >= 348 {
                 state.pulse.get_or_insert_with(|| Box::default()).render(
+                    // Isolate the output filter trial from later pulse experiments.
+                    if profile == 645 { 583 } else { profile },
                     self.profile,
                     hz,
                     self.hz,
@@ -463,17 +511,39 @@ impl Carriers {
             };
             Epochs::highpass(
                 &mut state.hp,
-                if self.profile >= 356 { 145. } else { 114. },
+                match profile {
+                    // Breath noise is already filtered separately at 155 Hz.
+                    // Preserve more of the fundamental in lower voices.
+                    645 => 90.,
+                    646 => 115.,
+                    651 => 100.,
+                    356.. => 145.,
+                    _ => 114.,
+                },
                 &mut out,
             );
-            if self.profile >= 374 {
+            if profile >= 374 {
+                // Ease back the treble lift for sustained low P25 voices.
+                // Ramp over this frame to avoid a step at the packet boundary.
+                let next = if self.profile == P25_PULSE {
+                    ((state.deep_voice - 0.25) / 0.30).clamp(0., 1.)
+                } else {
+                    0.
+                };
+                let prev = std::mem::replace(&mut state.shelf_mix, next);
                 // High shelf fitted at 8 kHz for +0.99 dB at 2300 Hz and
                 // +2.67 dB at 3100 Hz. Carry both filter states across frames.
-                for x in &mut out {
+                for (i, x) in out.iter_mut().enumerate() {
                     let y = *x * 1.13416381 + state.shelf[0];
                     state.shelf[0] = state.shelf[1] + *x * 0.39721099 - 0.53356935 * y;
                     state.shelf[1] = *x * 0.25014537 - 0.24795083 * y;
-                    *x = y;
+                    // Blend some dry signal back in to soften the treble lift.
+                    *x = if profile == 651 {
+                        let blend = prev + (next - prev) * ((i + 1) as f64 / 160.);
+                        (*x + (0.66 - 0.09 * blend) * (y - *x)) * (1. + 0.025 * blend)
+                    } else {
+                        y
+                    };
                 }
             }
             self.amp = amp;

@@ -216,6 +216,8 @@ final class WindowsCallerLevelTest {
         fadingClicks();
         FlatDarkLaf.setup();Skin.theme();
         var app=new Conduit();
+        // This test compares the live leveler to the dry recording. Reflector tests cover the wet path.
+        app.p25Noise=false;
         try{
             assert app.leveling&&app.level.isSelected():"New profiles should level received audio";
             app.volume=100;app.playbackGain=0;

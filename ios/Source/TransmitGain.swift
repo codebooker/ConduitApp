@@ -125,13 +125,26 @@ struct TransmitPeaks {
 // boundaries for live encoding and for every offline codec preview.
 struct VoiceEQ: Equatable, Sendable {
   var bass = 0, mid = 0, high = 0
+  var lowHz = 300, midHz = 1100, highHz = 2600
+  static let frequencies = [
+    Array(stride(from: 100, through: 700, by: 25)),
+    Array(stride(from: 500, through: 2100, by: 50)),
+    Array(stride(from: 1600, through: 3600, by: 50)),
+  ]
   static func load(_ prefs: UserDefaults = .standard) -> Self {
     guard let a = prefs.array(forKey: "speechEQ") as? [Int], a.count == 3,
           a.allSatisfy({ (-6...6).contains($0) }) else { return Self() }
-    return Self(bass: a[0], mid: a[1], high: a[2])
+    var eq = Self(bass: a[0], mid: a[1], high: a[2])
+    if let hz = prefs.array(forKey: "speechEQHz") as? [Int], hz.count == 3 {
+      if frequencies[0].contains(hz[0]) { eq.lowHz = hz[0] }
+      if frequencies[1].contains(hz[1]) { eq.midHz = hz[1] }
+      if frequencies[2].contains(hz[2]) { eq.highHz = hz[2] }
+    }
+    return eq
   }
   func save(_ prefs: UserDefaults = .standard) {
     prefs.set([bass, mid, high], forKey: "speechEQ")
+    prefs.set([lowHz, midHz, highHz], forKey: "speechEQHz")
   }
 }
 
@@ -161,9 +174,9 @@ struct VoiceChain {
   let protect: Bool
   init(_ eq: VoiceEQ = VoiceEQ(), protect: Bool = false) {
     self.protect = protect
-    if eq.bass != 0 { bands.append(Band(300, eq.bass)) }
-    if eq.mid != 0 { bands.append(Band(1100, eq.mid)) }
-    if eq.high != 0 { bands.append(Band(2600, eq.high)) }
+    if eq.bass != 0 { bands.append(Band(Double(eq.lowHz), eq.bass)) }
+    if eq.mid != 0 { bands.append(Band(Double(eq.midHz), eq.mid)) }
+    if eq.high != 0 { bands.append(Band(Double(eq.highHz), eq.high)) }
   }
   private mutating func shape(_ sample: Int16) -> Float {
     var y = Double(sample)

@@ -15,7 +15,7 @@ if [[ ! -f "$model" ]]; then
 fi
 echo "921e4cf8686fdd993dcd081a5da5b6c365bfde1162e72b08d75ac75289920b1f  $model" | shasum -a 256 -c -
 voice="$PWD/build/rust"
-cargo build --locked --offline --release --manifest-path ../rust/mobile/Cargo.toml --target-dir "$voice"
+cargo build --features voice-650-654 --locked --offline --release --manifest-path ../rust/mobile/Cargo.toml --target-dir "$voice"
 cmake -S . -B build/native -DCMAKE_OSX_DEPLOYMENT_TARGET=14.0 -DCMAKE_BUILD_TYPE=Release -DCONDUIT_VOICE_ARCHIVE="$voice/release/libconduit_mobile_voice.a"
 cmake --build build/native --target relay -j4
 swiftc -target arm64-apple-macosx14.0 -O Button.swift -o build/ConduitBluetooth
@@ -68,8 +68,6 @@ if find "$app" -type f \( -name '*.dylib' -o -perm +111 \) -exec otool -L {} + |
     echo 'Use a self-contained JDK such as Temurin 27 for distribution.' >&2
     exit 1
 fi
-codesign --force -s - "$home/Bluetooth/ConduitBluetooth" "$home/librelay.dylib"
-codesign --force --deep -s - "$app"
-codesign --verify --deep --strict "$app"
+bash sign-local.sh "$app"
 echo "$app" >build/current
 echo "$app"

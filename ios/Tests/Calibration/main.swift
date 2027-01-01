@@ -23,3 +23,33 @@ for file in CommandLine.arguments.dropFirst(){
  }
 }
 print("iOS PASS",total,"profiles, speech, peak protection, frame continuity, invalid samples")
+
+// Old profiles only supplied gains. Invalid centers fall back independently.
+let suite = "ConduitEQTest." + UUID().uuidString
+let prefs = UserDefaults(suiteName: suite)!
+defer { prefs.removePersistentDomain(forName: suite) }
+prefs.set([6, 0, -4], forKey: "speechEQ")
+precondition(VoiceEQ.load(prefs) == VoiceEQ(bass: 6, mid: 0, high: -4))
+prefs.set([200, 9999, 3250], forKey: "speechEQHz")
+let custom = VoiceEQ(bass: 6, mid: 0, high: -4, lowHz: 200, midHz: 1100, highHz: 3250)
+precondition(VoiceEQ.load(prefs) == custom)
+custom.save(prefs)
+precondition(VoiceEQ.load(prefs) == custom)
+for (band, choices) in VoiceEQ.frequencies.enumerated() {
+  for hz in choices {
+    var eq = VoiceEQ()
+    switch band {
+    case 0: eq.bass = 6; eq.lowHz = hz
+    case 1: eq.mid = 6; eq.midHz = hz
+    default: eq.high = 6; eq.highHz = hz
+    }
+    var filter = VoiceChain(eq)
+    let tone = (0..<1600).map { Int16(2000 * sin(Double($0 * hz) * Double.pi / 4000)) }
+    let out = filter.apply(tone, scale: 1)
+    func energy(_ a: [Int16]) -> Double {
+      a.suffix(800).reduce(0.0) { $0 + Double($1) * Double($1) }
+    }
+    precondition(abs(10 * log10(energy(out) / energy(tone)) - 6) < 0.01)
+  }
+}
+print("PASS iOS EQ frequency response, defaults and saved centers")

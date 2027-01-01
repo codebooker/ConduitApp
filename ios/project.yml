@@ -4,8 +4,8 @@ options:
     iOS: '17.0'
 settings:
   CLANG_CXX_LANGUAGE_STANDARD: c++20
-  CURRENT_PROJECT_VERSION: 580
-  MARKETING_VERSION: '0.580'
+  CURRENT_PROJECT_VERSION: 584
+  MARKETING_VERSION: '0.584'
   OTHER_CFLAGS: '$(inherited) -fstack-protector-strong'
   OTHER_CPLUSPLUSFLAGS: '$(inherited) -fstack-protector-strong'
   SWIFT_VERSION: '5.0'

@@ -82,7 +82,7 @@ import UniformTypeIdentifiers
 let mint = Color(red: 103/255, green: 239/255, blue: 195/255)
 let card = Color(red: 20/255, green: 37/255, blue: 50/255)
 private let base = Color(red: 9/255, green: 18/255, blue: 26/255)
-private let utc: DateFormatter = {
+let utc: DateFormatter = {
   let f = DateFormatter()
   f.timeZone = TimeZone(secondsFromGMT: 0)
   f.dateFormat = "HH:mm 'UTC'"
@@ -200,28 +200,47 @@ struct Desk: View {
   @State private var loaded = false
   @Environment(\.scenePhase) var phase
   var locked: Bool { radio.held || radio.pending || (radio.connected && !radio.ready) }
+  @State private var desktop = false
+  @State private var category = "Station"
+  private var navigation: Binding<Int> {
+    Binding(get: { page }, set: { tab in
+      if panel == .tune { panel = nil }
+      page = tab
+    })
+  }
   @ViewBuilder var standardTabs: some View {
     if !licensed || !welcomed {
       welcome
     } else {
-      VStack(spacing: 0) {
-        Group {
-          if panel == .tune { directTune } else {
-            switch page {
-            case 1: favorites
-            case 2: logbook
-            case 3: settings
-            default: NavigationStack { home }.onDisappear { showingHeard = false }
+      let blocked = (radio.held && !radio.browsingWithTID) || radio.draining
+      HStack(spacing: 0) {
+        if desktop { StationRail(page: navigation).disabled(blocked) }
+        VStack(spacing: 0) {
+          Group {
+            if panel == .tune { directTune } else {
+              switch page {
+              case 1: favorites
+              case 2: logbook
+              case 3: settings
+              default: NavigationStack { home }.onDisappear { showingHeard = false }
+              }
             }
+          }.frame(maxWidth: .infinity, maxHeight: .infinity)
+          if page != 0 && radio.browsingWithTID {
+            transmitBanner
           }
-        }.frame(maxWidth: .infinity, maxHeight: .infinity)
-        if page != 0 && radio.browsingWithTID {
-          transmitBanner
+          if !desktop { RadioTabs(page: navigation).disabled(blocked) }
         }
-        RadioTabs(page: Binding(get: { page }, set: { tab in
-          if panel == .tune { panel = nil }
-          page = tab
-        })).disabled((radio.held && !radio.browsingWithTID) || radio.draining)
+      }
+      .background {
+        // Measure the window, not the area above the software keyboard.
+        Color.clear
+          .onGeometryChange(for: Bool.self) { proxy in
+            let size = proxy.size
+            return UIDevice.current.userInterfaceIdiom == .pad && size.width >= 960
+              && size.width > size.height && size.height >= 500
+          } action: { desktop = $0 }
+          .ignoresSafeArea(.keyboard)
       }
     }
   }
@@ -363,6 +382,12 @@ struct Desk: View {
             radio.ready = true
             radio.connected = true
             radio.live = true
+            if CommandLine.arguments.contains("-draftTest") && CommandLine.arguments.contains("-tabletMapPreview") {
+              book.grids = ["N0ABC": "FN31", "N0XYZ": "EM10", "N1ABC": "CM87", "N1XYZ": "IO91", "N2ABC": "FJ26"]
+              book.logs = book.grids.keys.sorted().map {
+                Contact(call: $0, destination: "TG 91", stationCall: "N0XYZ")
+              }
+            }
             radio.previewCaller()
             radio.speaker = deviceName
             radio.mic = "Built-in mic"
@@ -615,7 +640,7 @@ struct Desk: View {
   private var deviceName: String { UIDevice.current.userInterfaceIdiom == .pad ? "iPad" : "iPhone" }
   private var stationHeader: some View {
     HStack(spacing: 10) {
-      logo
+      if desktop { Text("Home").font(.title2.bold()) } else { logo }
       Spacer()
       Button { showConnection = true } label: {
         Text(radio.homeState.badge).font(.caption.bold()).lineLimit(1).minimumScaleFactor(0.8).layoutPriority(1).foregroundStyle(mint).padding(8).background(
@@ -681,6 +706,12 @@ struct Desk: View {
       AinaStatus(button: radio.accessory, radio: radio, lockedPTT: lockedPTT,
         listenOnly: listenOnly)
       KeyboardStatus(input: radio.keyboard)
+      if radio.station.p25 {
+        Button(radio.p25Noise ? "P25 noise reduction on" : "P25 noise reduction off") {
+          radio.p25Noise.toggle()
+        }.font(.subheadline.weight(.semibold)).foregroundStyle(mint)
+          .accessibilityHint("Toggle speaker noise reduction for an audio report")
+      }
       VoiceMeter(meter: radio.meter, label: radio.homeState.meterLabel)
       if showReceiveStats && radio.connected {
         ReceiveReadout(stats: radio.rxStats) { sample in
@@ -753,7 +784,7 @@ struct Desk: View {
     }
     if !radio.connected { talkControl }
   }
-  @ViewBuilder private func activity(wide: Bool) -> some View {
+  @ViewBuilder private func logAction() -> some View {
     if radio.connected {
       if !radio.caller.hasPrefix("*") && !radio.caller.isEmpty && !radio.station.parrot
         && !radio.station.m17Echo
@@ -776,13 +807,19 @@ struct Desk: View {
         }
       }
     }
-    if !radio.heard.isEmpty {
+  }
+  @ViewBuilder private func activity(wide: Bool) -> some View {
+    if !desktop { logAction() }
+    if desktop || !radio.heard.isEmpty {
       VStack(alignment: .leading, spacing: 6) {
         HStack {
           Text("RECENTLY HEARD   /   UTC").font(.caption).foregroundStyle(radioMuted)
           Spacer()
           Button("View all  ›") { showingHeard = true }
             .frame(minHeight: 44).accessibilityLabel("View all recently heard")
+        }
+        if radio.heard.isEmpty {
+          Text("Stations will appear here as you hear them.").foregroundStyle(radioMuted).font(.callout)
         }
         ForEach(radio.heard.prefix(wide ? 10 : 3), id: \.self) { call in
           heardRow(call)
@@ -801,7 +838,7 @@ struct Desk: View {
           .font(.footnote).foregroundStyle(.secondary)
       }
     }
-    if wide && !radio.connected { quickFavorites }
+    if wide && !desktop && !radio.connected { quickFavorites }
   }
   @ViewBuilder private var quickFavorites: some View {
     if !book.favorites.isEmpty && !editingFavorites {
@@ -854,39 +891,70 @@ struct Desk: View {
       }
     }.lineLimit(1).minimumScaleFactor(0.75).font(.subheadline.monospacedDigit()).foregroundStyle(.secondary)
   }
+  private var mapCaller: String? {
+    guard radio.connected, radio.receivingCaller, !radio.ownCaller, !radio.held,
+          !radio.station.echoTest, !radio.muted, !radio.skipping else { return nil }
+    return PreferredName.key(directory.call(radio.liveCaller))
+  }
+  private var mapHint: Maidenhead? {
+    guard let call = mapCaller else { return nil }
+    if bearingLookup, let grid = compass.liveGrid(call, session: radio.connectionID) { return grid }
+    if compass.current?.call == call, let grid = compass.display { return grid }
+    return (lookupEnabled ? directory.city(radio.liveCaller) : nil) ?? CityMap.saved(radio.station.call, call)
+  }
   var home: some View {
     VStack(spacing: 6) {
       stationHeader.padding(.horizontal, 16).frame(maxWidth: 1100)
-      GeometryReader { proxy in
-        let space = RadioSpace(proxy)
-        let panels = space.sideBySide
-          ? AnyLayout(HStackLayout(alignment: .top, spacing: space.gap))
-          : AnyLayout(VStackLayout(spacing: space.gap))
-        panels {
-          ScrollView {
-            VStack(spacing: 6) {
-              receiver
-              if !space.separateActivity { activity(wide: false) }
-              if space.separateActivity && radio.connected { quickFavorites }
-            }
-          }.frame(width: space.leftWidth, height: space.topHeight)
-          VStack(spacing: 6) {
-            if space.separateActivity {
-              ScrollView {
-                VStack(spacing: 6) { activity(wide: true) }
+      HStack(spacing: 0) {
+        GeometryReader { proxy in
+          let space = RadioSpace(proxy, singleColumn: desktop)
+          let panels = space.sideBySide
+            ? AnyLayout(HStackLayout(alignment: .top, spacing: space.gap))
+            : AnyLayout(VStackLayout(spacing: space.gap))
+          panels {
+            ScrollView {
+              VStack(spacing: 6) {
+                receiver
+                if desktop {
+                  if !radio.connected || proxy.size.height >= 550 { quickFavorites }
+                } else if !space.separateActivity {
+                  activity(wide: false)
+                }
+                if space.separateActivity && radio.connected { quickFavorites }
               }
-            }
-            stationControls(short: proxy.size.height < 340)
-          }.frame(maxWidth: .infinity)
-        }
-        .padding(.horizontal, 16).padding(.bottom, 8)
-        #if targetEnvironment(simulator)
-          .onChange(of: space.sideBySide) { split in
-            if radio.testWindowWidth != nil && radio.held { radio.testPanelChanges.append(split) }
+            }.frame(width: space.leftWidth, height: space.topHeight)
+            VStack(spacing: 6) {
+              if space.separateActivity {
+                ScrollView {
+                  VStack(spacing: 6) { activity(wide: true) }
+                }
+              }
+              if desktop { logAction() }
+              stationControls(short: proxy.size.height < 340)
+            }.frame(maxWidth: .infinity)
           }
-        #endif
-        .frame(maxWidth: space.maximumWidth, maxHeight: .infinity)
-        .frame(maxWidth: .infinity)
+          .padding(.horizontal, 16).padding(.bottom, 8)
+          #if targetEnvironment(simulator)
+            .onChange(of: space.sideBySide) { split in
+              if radio.testWindowWidth != nil && radio.held { radio.testPanelChanges.append(split) }
+            }
+          #endif
+          .frame(maxWidth: space.maximumWidth, maxHeight: .infinity)
+          .frame(maxWidth: .infinity)
+        }
+        if desktop {
+          GeometryReader { box in
+            VStack(spacing: 12) {
+              StationMap(book: book, owner: radio.station.call, homeCode: homeGrid,
+                         caller: mapCaller, hint: mapHint)
+                .id(radio.station.call)
+                .frame(height: box.size.height * 0.57)
+                .background(card, in: RoundedRectangle(cornerRadius: 18))
+              ScrollView { VStack { activity(wide: true) }.padding(.horizontal, 12).padding(.bottom, 12) }
+                .background(card, in: RoundedRectangle(cornerRadius: 18))
+            }
+          }.padding(.trailing, 16).padding(.bottom, 12)
+        }
       }
     }.background(base)
       .navigationDestination(isPresented: $showingHeard) {
@@ -1024,19 +1092,31 @@ struct Desk: View {
         }.frame(minWidth: 68, minHeight: 48).font(.headline)
       }
       if !editingFavorites { RadioSearch(title: "Search favorites", text: $search) }
-      List {
-        if editingFavorites {
-          ForEach(book.favorites) { item in favoriteRow(item) }
-            .onMove { book.favorites.move(fromOffsets: $0, toOffset: $1) }
-        } else {
-          ForEach(matches) { item in favoriteRow(item) }
-        }
-        if matches.isEmpty {
-          Text(book.favorites.isEmpty ? "No saved favorites. Tap Add favorite to start." : "No saved match. Tap Edit to add a favorite.")
-            .foregroundStyle(.secondary).listRowBackground(base)
-        }
-      }.listStyle(.plain).scrollContentBackground(.hidden).scrollDismissesKeyboard(.immediately)
-        .clipShape(RoundedRectangle(cornerRadius: 12))
+      if desktop && !editingFavorites && !matches.isEmpty {
+        ScrollView {
+          LazyVGrid(columns: [GridItem(.adaptive(minimum: 320), spacing: 12)], spacing: 12) {
+            ForEach(matches) { item in
+              favoriteRow(item).padding(12)
+                .background(item.id == book.selected.id ? Color(red: 0.07, green: 0.24, blue: 0.23) : card,
+                            in: RoundedRectangle(cornerRadius: 12))
+            }
+          }
+        }.scrollDismissesKeyboard(.immediately)
+      } else {
+        List {
+          if editingFavorites {
+            ForEach(book.favorites) { item in favoriteRow(item) }
+              .onMove { book.favorites.move(fromOffsets: $0, toOffset: $1) }
+          } else {
+            ForEach(matches) { item in favoriteRow(item) }
+          }
+          if matches.isEmpty {
+            Text(book.favorites.isEmpty ? "No saved favorites. Tap Add favorite to start." : "No saved match. Tap Edit to add a favorite.")
+              .foregroundStyle(.secondary).listRowBackground(base)
+          }
+        }.listStyle(.plain).scrollContentBackground(.hidden).scrollDismissesKeyboard(.immediately)
+          .clipShape(RoundedRectangle(cornerRadius: 12))
+      }
       if editingFavorites || book.favorites.isEmpty || !removed.isEmpty {
         HStack {
           action("＋ Add favorite") { show(.add) }
@@ -1108,9 +1188,11 @@ struct Desk: View {
         HStack(spacing: 12) {
           Text("Logbook").font(.title2.bold()).accessibilityAddTraits(.isHeader)
           Spacer()
-          NavigationLink("Globe") {
-            GlobePage(book: book, logs: book.logs, owner: radio.station.call)
-          }.frame(minWidth: 52, minHeight: 48).accessibilityLabel("Contact globe")
+          if !desktop || recordingsTab {
+            NavigationLink("Globe") {
+              GlobePage(book: book, logs: book.logs, owner: radio.station.call)
+            }.frame(minWidth: 52, minHeight: 48).accessibilityLabel("Contact globe")
+          }
           NavigationLink {
             recordingOptions
           } label: {
@@ -1131,7 +1213,17 @@ struct Desk: View {
             exportFile = ContactFile(logs)
             exporting = true
           }.padding(.horizontal, 14)
-          contactRows(logs)
+          HStack(spacing: 12) {
+            contactRows(logs)
+            if desktop {
+              StationMap(book: book, owner: radio.station.call, homeCode: homeGrid,
+                         caller: nil, hint: nil)
+                .id(radio.station.call)
+                .frame(maxWidth: .infinity)
+                .background(card, in: RoundedRectangle(cornerRadius: 18))
+                .padding(.trailing, 14).padding(.bottom, 12)
+            }
+          }
         }
       }.background(base).toolbar(.hidden, for: .navigationBar)
     }
@@ -1327,7 +1419,7 @@ struct Desk: View {
           }
         } label: { RadioRow("Audio device", outputRoute.label) }
         NavigationLink { OfflineVoiceTest(radio: radio) } label: {
-          RadioRow("Transmit EQ and mic test", "Record once, adjust three bands and compare modes offline")
+          RadioRow("Transmit EQ and mic test", "Adjust frequency and gain for three bands and compare modes offline")
         }.disabled(radio.connected || radio.pending || radio.held || radio.playing || radio.archive.playing != nil)
         NavigationLink { TransmitLevels() } label: { RadioRow("Transmit gain", "Adjust how loud you sound in each mode") }
         NavigationLink {
@@ -1348,6 +1440,7 @@ struct Desk: View {
             levelReceived = enabled
             radio.applyReceiveLevel(enabled)
           }))
+        RadioToggle(title: "P25 noise reduction", detail: "Reduces background noise on incoming P25 calls. Tap the status on Home to turn it off for audio reports.", enabled: $radio.p25Noise)
         RadioToggle(title: "Lighter M17 voices", detail: "Reduce bass and soften sharp tones.", enabled: $m17Light)
         RadioToggle(title: "Reduce mic noise", detail: "Soften steady noise in longer pauses on your next press.", enabled: $micCleanup)
       }
@@ -1528,6 +1621,9 @@ struct Desk: View {
       Text("Compact follows your system text size. Large and Extra large increase smaller text in Conduit without changing your system settings.")
     }.navigationTitle("Interface size").navigationBarTitleDisplayMode(.inline)
   }
+  private func showsSection(_ section: String) -> Bool {
+    settingsFilter.includes(section) && (!desktop || !settingsQuery.isEmpty || category == section)
+  }
   var settings: some View {
     NavigationStack {
       VStack(spacing: 0) {
@@ -1549,18 +1645,34 @@ struct Desk: View {
         }.padding(.leading, 12).frame(minHeight: 44)
           .background(card, in: RoundedRectangle(cornerRadius: 11))
           .padding(.horizontal, 14).padding(.bottom, 10)
-        ScrollView {
-          VStack(spacing: 12) {
-            if settingsFilter.empty {
-              Text("No matching settings").foregroundStyle(radioMuted).padding(.vertical)
-            }
-            if settingsFilter.includes("Station") { stationGroup }
-            if settingsFilter.includes("Radio") { radioGroup }
-            if settingsFilter.includes("Logbook") { logGroup }
-            if settingsFilter.includes("Tools") { toolsGroup }
-            if settingsFilter.includes("Support") { supportSection }
-          }.buttonStyle(.plain).padding(.horizontal, 14).padding(.bottom, 16)
-        }.scrollDismissesKeyboard(.interactively)
+        HStack(alignment: .top, spacing: 0) {
+          if desktop && settingsQuery.isEmpty {
+            ScrollView {
+              VStack(spacing: 6) {
+                ForEach(["Station", "Radio", "Logbook", "Tools", "Support"], id: \.self) { section in
+                  Button { category = section } label: {
+                    Text(section).font(.headline).padding(.horizontal, 14)
+                      .frame(maxWidth: .infinity, minHeight: 50, alignment: .leading)
+                      .foregroundStyle(category == section ? mint : .white)
+                      .background(category == section ? card : .clear, in: RoundedRectangle(cornerRadius: 12))
+                  }.accessibilityAddTraits(category == section ? .isSelected : [])
+                }
+              }
+            }.frame(width: 174).padding(.leading, 14)
+          }
+          ScrollView {
+            VStack(spacing: 12) {
+              if settingsFilter.empty {
+                Text("No matching settings").foregroundStyle(radioMuted).padding(.vertical)
+              }
+              if showsSection("Station") { stationGroup }
+              if showsSection("Radio") { radioGroup }
+              if showsSection("Logbook") { logGroup }
+              if showsSection("Tools") { toolsGroup }
+              if showsSection("Support") { supportSection }
+            }.buttonStyle(.plain).padding(.horizontal, 14).padding(.bottom, 16)
+          }.frame(maxWidth: .infinity).id(desktop && settingsQuery.isEmpty ? category : "").scrollDismissesKeyboard(.interactively)
+        }
       }.background(base).toolbar(.hidden, for: .navigationBar)
     }
   }

@@ -332,11 +332,19 @@ public final class WindowsReflectorTest {
             expected.writeBytes(Session.pcm(block.samples(),100));
             for(short sample:block.samples())energy+=(long)sample*sample;
         }
+        // The final half-frame drains the speaker overlap only. It must
+        // never extend the dry replay or appear on another mode.
+        boolean filtered=m.p25!=null&&app.p25Noise;
+        if(filtered){
+            var tail=played.isEmpty()?session.queue.poll(2,TimeUnit.SECONDS):played.removeFirst();
+            assert tail!=null&&tail.id()==stream&&tail.samples().length==80;
+        }
         assert energy>0&&session.drops==0&&played.isEmpty()&&session.queue.poll(150,TimeUnit.MILLISECONDS)==null;
         assert session.speaker.isEmpty()&&session.stream==stream;
         SwingUtilities.invokeAndWait(()->{
             assert session.latest!=null&&caller.equals(session.latest.caller()):session.latest;
-            assert Arrays.equals(app.lastAudio,expected.toByteArray()):session.mode+" replay differs from playback";
+            assert app.lastAudio!=null&&app.lastAudio.length==expected.size();
+            assert filtered!=Arrays.equals(app.lastAudio,expected.toByteArray()):session.mode+" unexpected replay filtering";
         });
     }
     void starPathChanges()throws Exception{
@@ -459,6 +467,9 @@ public final class WindowsReflectorTest {
             SwingUtilities.invokeAndWait(()->{
                 FlatDarkLaf.setup();Skin.theme();
                 try{test.app=new Conduit();}catch(Exception e){throw new RuntimeException(e);}
+                // Keep synthetic callers local and avoid late callbacks after profile cleanup.
+                for(String key:new String[]{"liveDirectory","starNames","ysfNames","m17Names","nxdnNames","callerHamDB"})
+                    test.app.prefs.putBoolean(key,false);
                 test.dropout();
                 if(test.background)BackgroundReply.show(test.app);
             });
@@ -468,6 +479,7 @@ public final class WindowsReflectorTest {
             test.check(NXDN,"65000");
             if(test.background)System.out.println("PASS M17, YSF, P25 and NXDN minimized and restored mid-reply with caller and replay intact");
             SwingUtilities.invokeAndWait(test.app::dispose);
+            SwingUtilities.invokeAndWait(()->test.app.radio.directory.reset());
             Conduit.profile.removeNode();System.exit(0);
         }catch(Throwable e){e.printStackTrace();System.exit(1);}
     }

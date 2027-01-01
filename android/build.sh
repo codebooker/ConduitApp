@@ -9,7 +9,7 @@ fi
 echo '8d8064c1636fdaef7189dd9055c7d59950a8940a12f2293956446ec3c109fd82  libs/core-3.5.3.jar' | shasum -a 256 -c -
 jar="$sdk/platforms/android-35/android.jar"
 crate="$PWD/../rust/mobile"
-(cd "$crate" && cargo build --locked --offline --release --target aarch64-linux-android)
+(cd "$crate" && cargo build --features voice-650-654 --locked --offline --release --target aarch64-linux-android)
 cmake "-DCONDUIT_VOICE_ARCHIVE=$crate/target/aarch64-linux-android/release/libconduit_mobile_voice.a" -S . -B build/native -DCMAKE_BUILD_TYPE=Release -DCMAKE_TOOLCHAIN_FILE="${ANDROID_NDK_HOME:-/opt/homebrew/share/android-ndk}/build/cmake/android.toolchain.cmake" -DANDROID_ABI=arm64-v8a -DANDROID_PLATFORM=android-29 -DANDROID_STL=c++_static
 cmake --build build/native -j8
 # Keep the NDK cache and signing identity across builds, but never reuse Java

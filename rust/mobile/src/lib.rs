@@ -64,7 +64,8 @@ pub unsafe extern "C" fn conduit_r2_star_word(p: *mut Short, src: *const i16, ds
     let state = unsafe { &mut *p };
     let x =
         std::array::from_fn(|i| (f64::from(samples[i]) * 10f64.powf(-2.2 / 20.)).round() as i16);
-    if let Some(bits) = state.push(x, 100., 33) {
+    let cutoff = if cfg!(feature = "dstar-656") { 60. } else { 100. };
+    if let Some(bits) = state.push(x, cutoff, 33) {
         unsafe { std::slice::from_raw_parts_mut(dst, 9) }.copy_from_slice(&bits);
         1
     } else {
@@ -79,9 +80,10 @@ enum Rx {
 #[unsafe(no_mangle)]
 extern "C" fn conduit_r2_rx_init(profile: u8) -> *mut Rx {
     let rx = if profile == 1 {
-        dstar_rx::Receiver::candidate(1).map(Rx::Star)
+        Some(Rx::Star(dstar_rx::Receiver::mobile()))
     } else {
-        receive::Receiver::candidate_ext(if profile == 2 { 583 } else { 2 }).map(Rx::Half)
+        let native = if cfg!(feature = "voice-650-654") { 654 } else { 583 };
+        receive::Receiver::candidate_ext(if profile == 2 { native } else { 2 }).map(Rx::Half)
     };
     rx.map_or(std::ptr::null_mut(), |r| Box::into_raw(Box::new(r)))
 }
@@ -113,3 +115,9 @@ unsafe extern "C" fn conduit_r2_rx_frame(p: *mut Rx, src: *const u8, len: usize,
     }
 }
 mod mobile;
+
+#[cfg(feature = "p25-rust")]
+pub use speech_private::p25;
+pub mod p25_audio;
+#[cfg(feature = "p25-rust")]
+mod p25_bridge;

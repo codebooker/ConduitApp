@@ -588,13 +588,17 @@ public class Main extends Activity{
         if(!label.contentEquals(favorites.getText()))favorites.setText(label);
         favorites.setContentDescription("Choose favorite. "+modeLabel.getText()+". "+full);
     }
+    void toggleP25Noise(){
+        rx.p25Noise=!rx.p25Noise;
+        getSharedPreferences("audio",0).edit().putBoolean("p25Noise",rx.p25Noise).apply();
+    }
     void radioFace(boolean net){
         Handoff.Phase phase=dial.phase();
         boolean current=phase==Handoff.Phase.CURRENT;
         int n=current?displayDestination():dial.preview;
         boolean ref=current&&net?star():n<0;
         int color=ref?0xff9fcaff:Destination.homebrew(n)?0xffffc183:mint;
-        String family=Destination.echoLink(n)?"EchoLink  ·  "+(master!=null&&master.el!=null&&master.el.proxy?"Proxy":"GSM"):Destination.node(n)?"AllStarLink  ·  Node Mode":Destination.asl(n)?"AllStarLink  ·  AppAuth":Destination.iax(n)?"IAX Direct  ·  "+(master!=null&&master.tg==n&&master.iax!=null&&master.iax.format==IaxCodec.GSM?"GSM":"G.711"):Destination.nxdn(n)?"NXDN  ·  AMBE+2":Destination.p25(n)?"P25  ·  IMBE":Destination.ysf(n)?"System Fusion  ·  DN":Destination.m17(n)?"M17  ·  Codec2":Destination.xrf(n)?"D-STAR  ·  XRF listen only":ref?"D-STAR":Destination.homebrew(n)?Destination.network(n).label+"  ·  DMR":"BrandMeister DMR";
+        String family=Destination.echoLink(n)?"EchoLink  ·  "+(master!=null&&master.el!=null&&master.el.proxy?"Proxy":"GSM"):Destination.node(n)?"AllStarLink  ·  Node Mode":Destination.asl(n)?"AllStarLink  ·  AppAuth":Destination.iax(n)?"IAX Direct  ·  "+(master!=null&&master.tg==n&&master.iax!=null&&master.iax.format==IaxCodec.GSM?"GSM":"G.711"):Destination.nxdn(n)?"NXDN  ·  AMBE+2":Destination.p25(n)?(rx.p25Noise?"P25  ·  Noise reduction on":"P25  ·  Noise reduction off"):Destination.ysf(n)?"System Fusion  ·  DN":Destination.m17(n)?"M17  ·  Codec2":Destination.xrf(n)?"D-STAR  ·  XRF listen only":ref?"D-STAR":Destination.homebrew(n)?Destination.network(n).label+"  ·  DMR":"BrandMeister DMR";
         boolean idle=compactRadio&&!net&&!diagnostic&&!busy&&ready&&!held&&!switching&&!dial.active
             &&!station().isEmpty()&&!journal.companion()&&SetupStep.idleMessage(status.getText().toString());
         if(current&&net&&master!=null&&master.iax!=null&&master.tg==n&&master.iax.hamvoip)
@@ -604,6 +608,9 @@ public class Main extends Activity{
         if(idle&&Destination.homebrew(n))family=Destination.network(n).label;
         modeLabel.setText(diagnostic?"LOCAL AUDIO TEST":echo.session()?"PRIVATE ECHO":(phase==Handoff.Phase.PREVIEW?"Preview   ·   ":"")+family);
         modeLabel.setTextColor(color);
+        boolean p25Control=current&&!diagnostic&&!echo.session()&&Destination.p25(n);
+        modeLabel.setOnClickListener(p25Control?v->{toggleP25Noise();radioFace(net);}:null);
+        modeLabel.setClickable(p25Control);
         identityLine.setText(station().isEmpty()?"Station setup":station());
         if(!echo.active){
             hint.setBackgroundColor(base);hint.setTextColor(muted);
@@ -775,6 +782,7 @@ public class Main extends Activity{
         controls=new Controls(this);Side.current=new java.lang.ref.WeakReference<>(this);
         boost=getSharedPreferences("audio",0).getInt("boost",Speaker.DEFAULT);
         if(boost<0||boost>=Speaker.DB.length)boost=Speaker.DEFAULT;
+        rx.p25Noise=getSharedPreferences("audio",0).getBoolean("p25Noise",true);
         levelReceived=getSharedPreferences("audio",0).getBoolean("levelReceived",true);
         dial.voice=getSharedPreferences("audio",0).getInt("favoriteVoice",Dial.MOTOROLA);
         if(dial.voice<0||dial.voice>=Dial.VOICES.length)dial.voice=Dial.MOTOROLA;

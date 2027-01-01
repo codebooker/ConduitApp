@@ -96,6 +96,11 @@ final class Desk extends JPanel {
         add(rail,BorderLayout.WEST);add(pages);
         var hero=card(18,true);
         var head=clear(new BorderLayout());mode.setHorizontalAlignment(SwingConstants.CENTER);
+        mode.addMouseListener(new java.awt.event.MouseAdapter(){
+            public void mouseClicked(java.awt.event.MouseEvent e){
+                if(mode.getToolTipText()!=null&&SwingUtilities.isLeftMouseButton(e))ui.p25Filter.doClick(0);
+            }
+        });
         mode.setFont(new Font("Helvetica Neue",Font.BOLD,19));head.add(mode);
         star=link("",ui::favorite);star.setIcon(glyph(1));star.setToolTipText("Save favorite");head.add(star,BorderLayout.EAST);head.add(Box.createHorizontalStrut(star.getPreferredSize().width),BorderLayout.WEST);
         hero.add(head,BorderLayout.NORTH);
@@ -598,6 +603,7 @@ final class Desk extends JPanel {
         source.setText(check.recording?"MIC":s==null?"RX":s.meterSource());
         String call=st.call.getText().trim().toUpperCase(java.util.Locale.ROOT);if(call.length()>12)call=call.substring(0,12)+"…";
         ident.setText((ui.saveAudio?"Auto REC     ":"")+(call.isBlank()?"":call));
+        boolean p25Control=false;
         String text="Choose destination",family=st.current.label,connectText="Connect";
         boolean canStep=ui.canTune()&&!ui.picks.isEmpty();
         try{
@@ -608,13 +614,18 @@ final class Desk extends JPanel {
             boolean saved=!st.parrot()&&ui.picks.containsValue(d);
             star.setForeground(saved?new Color(0xffcf78):MINT);star.setToolTipText(saved?"Saved · Open favorites":"Save favorite");
             if(Destination.m17(d))family+="   ·   Codec2";
-            if(Destination.p25(d))family+="   ·   IMBE";
+            if(Destination.p25(d)){
+                p25Control=true;
+                family+=ui.p25Noise?"   ·   Noise reduction on":"   ·   Noise reduction off";
+            }
             if(Destination.nxdn(d))family+="   ·   AMBE+2";
             if(Destination.ysf(d))family+="   ·   DN";
         }catch(Exception ignored){star.setForeground(MINT);star.setToolTipText("Choose a destination");}
         for(var step:steps)step.setEnabled(canStep);
         destination.setToolTipText(text);fitDestination();
         mode.setText(family);
+        mode.setToolTipText(p25Control?"Click to toggle speaker noise reduction for an audio report":null);
+        mode.setCursor(java.awt.Cursor.getPredefinedCursor(p25Control?java.awt.Cursor.HAND_CURSOR:java.awt.Cursor.DEFAULT_CURSOR));
         mode.setForeground(MINT);
         var route=online?s.path.state:MacPath.State.READY;
         boolean paused=route!=MacPath.State.READY;

@@ -7,6 +7,7 @@ pub(super) fn epoch_trial(id: u8) -> bool {
 use std::f64::consts::{LN_2, TAU};
 pub(super) struct Carriers {
     pub(super) profile: u16,
+    low_register: f64,
     hz: f64,
     phase: f64,
     amp: [f64; 56],
@@ -26,6 +27,7 @@ impl Default for Carriers {
         Self {
             hz: 0.,
             profile: 0,
+            low_register: 0.,
             phase: 0.,
             amp: [0.; 56],
             offset: [0.; 56],
@@ -46,7 +48,7 @@ fn wrap(x: f64) -> f64 {
 }
 // Even log-magnitude spectrum. The odd sine series of its low-order
 // cepstrum approximates the minimum-phase vocal-tract response.
-fn tract(log: &[f64]) -> [f64; 56] {
+pub(super) fn tract(log: &[f64]) -> [f64; 56] {
     let n = log.len();
     let mut angles = [0.; 56];
     for k in 1..n.min(17) {
@@ -208,6 +210,16 @@ impl Carriers {
             0.35
         } else {
             0.18
+        };
+        // Estimate register from voiced frames only. A brief pitch dip in
+        // a higher voice shouldn't change its timbre. No lookahead.
+        let low_weight = if matches!(self.profile, 652..=654) && voiced(v.voicing as usize, 350.) {
+            let evidence = ((155. - hz) / 55.).clamp(0., 1.);
+            self.low_register += 0.105 * (evidence - self.low_register);
+            ((self.low_register - 0.54) / 0.26).clamp(0., 1.)
+                * ((145. - hz) / 40.).clamp(0., 1.)
+        } else {
+            0.
         };
         let reset = self.hz == 0. || (hz / self.hz).log2().abs() > threshold;
         let contrast = spectral_response(h, v, spectral);
@@ -372,6 +384,8 @@ impl Carriers {
                 let (boost, drop) = match self.profile {
                     404 => (0.28, 2.45),
                     431 => (0.23, 2.48),
+                    646 => (0., 0.8),
+                    651..=654 => (0.06, 1.35),
                     407.. => (0.16, 2.75),
                     _ => (0.18, 2.1),
                 };
@@ -390,7 +404,10 @@ impl Carriers {
                 let g = gain[((f / 400.) as usize).min(9)];
                 if self.profile >= 427 {
                     // Reduce transient overshoot in noise-dominated frames.
-                    let amount = 0.25 + 0.5 * vowel;
+                    let amount = match self.profile {
+                        646 | 651..=654 => 0.,
+                        _ => 0.25 + 0.5 * vowel,
+                    };
                     a *= 1. + amount * (g - 1.);
                 } else {
                     a *= g;
@@ -406,6 +423,28 @@ impl Carriers {
                     _ => (1.1 + 1.6 * bright) * high - (0.25 + 0.55 * bright) * mid,
                 };
                 a *= 10f64.powf(amount / 20.);
+            }
+            // Reduce low-mid masking without attenuating the fundamental.
+            if matches!(self.profile, 651..=654) {
+                let mid = ((f - 350.) / 240.).clamp(0., 1.)
+                    * ((1280. - f) / 400.).clamp(0., 1.);
+                a *= 10f64.powf(-0.85 * mid / 20.);
+            }
+            if low_weight > 0. && vowel > 0. {
+                // Recover the lowest fundamental while preserving nearby
+                // formant peaks and easing the high shelf on deep vowels.
+                let base = if i == 0 {
+                    ((138. - hz) / 42.).clamp(0., 1.)
+                } else {
+                    0.
+                };
+                let body = ((f - 245.) / 110.).clamp(0., 1.)
+                    * ((940. - f) / 185.).clamp(0., 1.);
+                let top = ((f - 1900.) / 1100.).clamp(0., 1.);
+                let local = mean(&h.log[i.saturating_sub(2)..(i + 3).min(n)]);
+                let detail = (h.log[i] - local).clamp(-2., 1.);
+                let gain = 1.5 * base - 0.55 * body - 0.7 * top + 0.26 * detail;
+                a *= 10f64.powf(low_weight * vowel * gain / 20.);
             }
             let mut w = if is_voiced { 1. } else { 0. };
             if hybrid {
@@ -505,6 +544,15 @@ impl Carriers {
                 } else {
                     1. - 0.016 - 0.075 * u
                 };
+            }
+            // Re-form upper harmonics more cleanly when a low voice
+            // restarts. Transfer power from noise back to the same partial,
+            // leaving unvoiced consonants and established carriers alone.
+            if matches!(self.profile, 653 | 654) && is_voiced && (reset || self.amp[i] == 0.) {
+                let register = ((self.low_register - 0.54) / 0.26).clamp(0., 1.);
+                let pitch = ((185. - hz) / 50.).clamp(0., 1.);
+                let upper = ((f - 1100.) / 400.).clamp(0., 1.);
+                w += (1. - w) * (register * pitch * upper) * 0.82;
             }
             voiced_share[i] = w;
             amplitude[i] = a * w.sqrt();

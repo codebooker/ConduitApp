@@ -1,12 +1,22 @@
 #include <jni.h>
 #include "../SpeechFilter.h"
-#include "P25Wire.h"
+#include <cstdint>
+extern "C" {
+void *conduit_p25_new();
+void conduit_p25_drop(void*);
+void conduit_p25_tx(void*, const int16_t*, uint8_t*);
+void conduit_p25_rx(void*, int16_t*, const uint8_t*);
+void conduit_p25_listen(void*, int16_t*, int32_t);
+int32_t conduit_p25_finish(void*, int16_t*);
+}
+
 
 namespace {
-static_assert(sizeof(Word32)==4 && sizeof(Word16)==2);
+
 struct Voice {
     SpeechFilter filter;
-    imbe_vocoder_impl codec;
+    void* codec=conduit_p25_new();
+    ~Voice(){conduit_p25_drop(codec);}
     bool tx;
     explicit Voice(bool encode):tx(encode){}
 };
@@ -26,7 +36,7 @@ extern "C" JNIEXPORT jbyteArray JNICALL Java_local_relay_voice_Imbe_compress(
     env->GetShortArrayRegion(samples,0,320,raw);
     if(env->ExceptionCheck())return nullptr;
     s->filter.process(raw,320,pcm);
-    p25wire::compress(s->codec,pcm,bits);
+    conduit_p25_tx(s->codec,pcm,bits);
     auto result=env->NewByteArray(11);
     if(result)env->SetByteArrayRegion(result,0,11,reinterpret_cast<jbyte*>(bits));
     return result;
@@ -39,8 +49,28 @@ extern "C" JNIEXPORT jshortArray JNICALL Java_local_relay_voice_Imbe_expand(
     env->GetByteArrayRegion(data,0,11,reinterpret_cast<jbyte*>(bits));
     if(env->ExceptionCheck())return nullptr;
     jshort pcm[160]{};
-    p25wire::expand(s->codec,pcm,bits);
+    conduit_p25_rx(s->codec,pcm,bits);
     auto result=env->NewShortArray(160);
     if(result)env->SetShortArrayRegion(result,0,160,pcm);
+    return result;
+}
+
+extern "C" JNIEXPORT jshortArray JNICALL Java_local_relay_voice_Imbe_listen(
+    JNIEnv* env,jclass,jlong handle,jshortArray samples,jboolean enabled){
+    auto s=reinterpret_cast<Voice*>(handle);
+    if(!s||s->tx)return nullptr;
+    jshort pcm[160]{};
+    int count=160;
+    if(samples){
+        if(env->GetArrayLength(samples)!=160)return nullptr;
+        env->GetShortArrayRegion(samples,0,160,pcm);
+        if(env->ExceptionCheck())return nullptr;
+        conduit_p25_listen(s->codec,pcm,enabled);
+    }else{
+        count=conduit_p25_finish(s->codec,pcm);
+        if(count!=80)return nullptr;
+    }
+    auto result=env->NewShortArray(count);
+    if(result)env->SetShortArrayRegion(result,0,count,pcm);
     return result;
 }

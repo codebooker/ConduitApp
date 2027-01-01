@@ -613,11 +613,37 @@ final class Session implements Master.Listener {
     }
     private void offer(short[] raw,boolean fill,int voiceMask,PlaybackEpoch epoch,Arrival arrival){
         // A missing first frame after Unmute must not repeat muted speech.
-        if(tailEpoch!=epoch){tail.clear();tailEpoch=epoch;}
+        if(tailEpoch!=epoch){
+            tail.clear();
+            if(imbe!=null)imbe.finishSpeaker(); // Discard the old output interval.
+            lastP25=null;
+            tailEpoch=epoch;
+        }
         short[] pcm=raw;
         if(link.m17!=null)pcm=tail.m17(raw,fill,high);
         else if(link.iax==null)tail.apply(raw,fill);
-        enqueue(measure(signal,leveling,raw,pcm,ui.leveling,fill,voiceMask),epoch,arrival);
+        boolean enabled=ui.leveling;
+        short[] output=measure(signal,leveling,raw,pcm,enabled,fill,voiceMask);
+        // Match leveled playback across modes (half-rate and D-STAR -0.2 dB, P25 -0.5 dB).
+        // Only trim the playback/recording copy, including concealed frames.
+        if(enabled)switch(mode){
+            case P25 -> {
+                for(int i=0;i<output.length;i++)output[i]=(short)Math.round(output[i]*0.94406088);
+            }
+            case BRANDMEISTER,TGIF,FREE,SYSTEM_X,ADN,NXDN,YSF,DSTAR -> {
+                for(int i=0;i<output.length;i++)output[i]=(short)Math.round(output[i]*0.97723722);
+            }
+            default -> {}
+        }
+        enqueue(output,epoch,arrival);
+    }
+    private Block lastP25;
+    private void finishSpeaker(){
+        Block last=lastP25;
+        lastP25=null;
+        if(imbe==null||last==null||last.id!=stream||stream<=skippedThrough||silent||last.epoch!=playbackEpoch)return;
+        short[] rest=imbe.finishSpeaker();
+        if(rest!=null)queue.offer(new Block(stream,rest,last.queuedAt,startupMs,last.epoch,last.arrival));
     }
     void enqueue(short[] samples,PlaybackEpoch epoch,Arrival arrival){
         if(clip.size()<8000*2*180){var bytes=pcm(samples,100);clip.write(bytes,0,Math.min(bytes.length,8000*2*180-clip.size()));}
@@ -632,7 +658,9 @@ final class Session implements Master.Listener {
         long deficit=(now-firstQueued)/1_000_000L-prior/8;
         lateMs=Math.max(lateMs,(int)Math.min(240,deficit));
         if(stream<=skippedThrough||silent||epoch!=playbackEpoch||!epoch.getAsBoolean()||ui.desk.muted)return;
+        if(imbe!=null&&samples.length==160)samples=imbe.speaker(samples,ui.p25Noise);
         Block block=new Block(stream,samples,now,startupMs,epoch,arrival);
+        if(imbe!=null)lastP25=block;
         if(!queue.offer(block)){if(queue.poll()!=null)drops++;queue.offer(block);}
     }
     @Override public synchronized boolean pauseP25Decoder(){
@@ -653,6 +681,7 @@ final class Session implements Master.Listener {
     void end(){
         finishPending();
         tail.clear();
+        finishSpeaker();
         signal.finishAudio();
         leveling=new ReceiveLevel();
         if(decoder!=0){if(link.star!=null)Main.freeStar(decoder);else Main.freeDecoder(decoder);decoder=0;}

@@ -822,7 +822,7 @@ final class Console: ObservableObject {
     if !RadioDeadline.move(callerExpiry, after: remaining) {
       callerExpiry = RadioDeadline.after(remaining) { [weak self] in
         guard let self else { return }
-        if self.station.p25 { self.endTurn() } else { self.clearSpeaker() }
+        if self.station.p25 { self.endTurn(flushSpeaker: true) } else { self.clearSpeaker() }
       }
     }
   }
@@ -850,7 +850,10 @@ final class Console: ObservableObject {
     callerExpiry = nil
     if !liveCaller.isEmpty { liveCaller = "" }
   }
-  private func endTurn() {
+  private func endTurn(flushSpeaker: Bool = false) {
+    if flushSpeaker && station.p25 && !restartDecoder && connected && !paused && !muted && !skipping && !held && !needsPrime {
+      play(codec.finishP25())
+    }
     clearSpeaker()
     rxStats.end()
     if archive.capturing { archive.finish() }
@@ -1717,7 +1720,7 @@ final class Console: ObservableObject {
   @Published private(set) var listeningRevision = UUID()
   @Published var muted = false {
     didSet {
-      if muted { stopStandby() }
+      if muted { stopStandby(); _ = codec.finishP25() }
       if muted != oldValue {
         keyboard.invalidatePending()
         listeningRevision = UUID()
@@ -2019,7 +2022,7 @@ final class Console: ObservableObject {
       guard let self, let l, self.link === l else { return }
       self.rxStats.closeP25()
       // END can arrive after a rejected cycle already closed the decoder.
-      self.endTurn()
+      self.endTurn(flushSpeaker: true)
     }
     l.turnEnded = { [weak self, weak l] in
       guard let self, let l, self.link === l else { return }
@@ -2202,9 +2205,11 @@ final class Console: ObservableObject {
             pcm = self.radioPlayback.render(
               pcm, missing: concealed, multiBlock: echo || self.station.framesPerPacket > 1)
           }
+          if self.station.p25 && self.leveling == nil { self.codec.filterP25(&pcm, enabled: self.p25Noise) }
           // Keep the next 20 ms voicing hint for a post-loss M17 onset.
           let leveled = self.leveling?.playback(&pcm, mask: mask, concealed: concealed,
-            highM17: self.station.m17 && b.count == 16, repairs: l.iaxRepairs)
+            highM17: self.station.m17 && b.count == 16, repairs: l.iaxRepairs,
+            p25Codec: self.station.p25 ? self.codec : nil, p25Noise: self.p25Noise)
           mask >>= 2
           let block = leveled ?? pcm.map { Float($0) / 32768 }
           if self.statsEnabled && self.watchReply == nil {
@@ -2339,6 +2344,7 @@ final class Console: ObservableObject {
   #endif
   private var liveQueue = LiveQueue()
   private func stopOutput(preservingLevel: Bool = false) {
+    _ = codec.finishP25()
     needsPrime = true
     if !preservingLevel { needsLevel = true }
     radioPlayback = RadioPlayback()
@@ -2423,6 +2429,9 @@ final class Console: ObservableObject {
   var permitted: Bool { controlEnabled && (link?.canKey ?? !connected) }
   private var watchReply: ((Data) -> Void)?
   private var watchPCM = Data()
+  @Published var p25Noise = (UserDefaults.standard.object(forKey: "p25Noise") as? Bool ?? true) {
+    didSet { UserDefaults.standard.set(p25Noise, forKey: "p25Noise") }
+  }
   var levelIncoming: Bool { UserDefaults.standard.object(forKey: "levelReceived") as? Bool ?? true }
   private(set) var levelWatchReplay = false
   private var watchFrames = Data()

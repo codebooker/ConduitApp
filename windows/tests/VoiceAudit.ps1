@@ -38,7 +38,7 @@ try {
     $imports=& "$env:LLVM_MINGW/bin/llvm-objdump.exe" -p $dll
     if($LASTEXITCODE){throw 'DLL import inspection failed'}
     foreach($name in 'conduit_encode49','conduit_pack49','conduit_r2_star_word','conduit_r2_rx_frame','conduit_r2_rx_init',
-                     'Java_local_relay_voice_PcmFilter_swapProfile','Java_local_relay_voice_PcmFilter_peak'){
+                     'Java_local_relay_voice_Imbe_listen','Java_local_relay_voice_PcmFilter_swapProfile','Java_local_relay_voice_PcmFilter_peak'){
         if(!($symbols -match " T $name$")){throw "Missing $name"}
     }
     if(($symbols+$imports) -match '(?i)ambe|\bmbe_|mbelib|basicop2'){throw 'Retired symbol or import'}

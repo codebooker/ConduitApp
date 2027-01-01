@@ -75,7 +75,7 @@ struct HelpTopic: Identifiable {
       "dstar xrf"),
     .init(
       "Networks", "P25 talkgroups",
-      "Use your seven-digit DMR ID in Station setup. Choose P25 in Direct Tune and enter the talkgroup, for example 10200. A quiet reflector can still be connected.",
+      "Use your seven-digit DMR ID in Station setup. Choose P25 in Direct Tune and enter the talkgroup, for example 10200. A quiet reflector can still be connected. P25 noise reduction is on by default. Tap its label on Home to hear a live call without the filter before giving an audio report. You can also change it in Sound. It leaves recordings and transmitted audio unchanged.",
       "project 25"),
     .init(
       "Networks", "NXDN reflectors",

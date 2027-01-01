@@ -21,7 +21,7 @@ with tempfile.TemporaryDirectory() as tmp:
     build = project / "build"
     classes = build / "classes"
     if platform == "macos":
-        files = list(Path("macos/src").glob("*.java"))
+        files = list(Path("macos/src").glob("*.java")) + [Path("android/src/SpeechEQ.java")]
     else:
         # Follow the desktop source overlay in windows/build.ps1.
         package = work / "src/local/relay/voice"

@@ -83,7 +83,11 @@ public class ParityAuditTest {
             assert java.util.Arrays.equals(audio.queue.remove().samples(),quiet);
             a.level.doClick(0);assert a.leveling;
             audio.offer(quiet,false);
-            assert java.util.Arrays.equals(audio.queue.remove().samples(),new ReceiveLevel().apply(quiet));
+            // Past the DMR opening ramp, a fresh leveler feeds the fixed -0.2 dB playback trim.
+            assert audio.mode==QuickTune.Mode.BRANDMEISTER;
+            var expectedQuiet=new ReceiveLevel().apply(quiet);
+            for(int i=0;i<expectedQuiet.length;i++)expectedQuiet[i]=(short)Math.round(expectedQuiet[i]*0.97723722);
+            assert java.util.Arrays.equals(audio.queue.remove().samples(),expectedQuiet);
             var reference=new RadioSignal();Session.measure(reference,new ReceiveLevel(),quiet,true,false);
             assert audio.signal.averages()==reference.averages()&&audio.signal.callAverages()==reference.averages();
             System.out.println("PASS level bypass and fresh gain on mid-call re-enable");

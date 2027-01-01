@@ -83,7 +83,7 @@ public final class WindowsEQTest {
     }
     static void check(short[] raw){
         short[] original=raw.clone();
-        for(int eq:new int[]{0,0x32c,0x666}){
+        for(int eq:new int[]{0,0x32c,0x666,0x52a0232c}){
             var result=MicCalibration.measure(raw,eq,()->true);
             assert result.db>=-24&&result.db<=0:result.result;
             int profile=eq|4096;
@@ -100,6 +100,32 @@ public final class WindowsEQTest {
             }
             assert Arrays.equals(original,raw);
         }
+    }
+    static void frequencySweep(short[] raw){
+        short[] original=raw.clone();
+        for(int band=0;band<3;band++){
+            int gain=6<<(4*band);
+            int low=SpeechEQ.withIndex(gain,band,0);
+            int high=SpeechEQ.withIndex(gain,band,SpeechEQ.LAST[band]);
+            var ref=AudioTests.Version.BM;
+            var a=AudioTests.render(raw,AudioTests.Version.FILTERED,ref,-6,false,()->true,low);
+            var b=AudioTests.render(raw,AudioTests.Version.FILTERED,ref,-6,false,()->true,high);
+            assert !Arrays.equals(a,b):band;
+            for(int setting:new int[]{low,high}){
+                var calibration=MicCalibration.measure(raw,setting,()->true);
+                assert calibration.db!=MicCalibration.NONE:calibration.result;
+                for(var version:AudioTests.Version.values()){
+                    var mode=version.mode==null?ref:version;
+                    var rendered=AudioTests.render(raw,version,mode,calibration.db,false,()->true,setting|4096);
+                    assert rendered!=null&&rendered.length>0;
+                    if(version==AudioTests.Version.ORIGINAL)assert Arrays.equals(original,rendered);
+                    if(version==AudioTests.Version.FILTERED)
+                        for(short x:rendered)assert Math.abs((int)x)<=5827;
+                }
+                assert Arrays.equals(original,raw);
+            }
+        }
+        System.out.println("PASS each EQ band at both endpoints, all 12 previews on one unchanged take");
     }
     static void ui(short[] raw)throws Exception{
         FlatDarkLaf.setup();Skin.theme();
@@ -121,6 +147,14 @@ public final class WindowsEQTest {
             var eq=test.eq;
             eq.bands[0].setValue(-4);eq.bands[1].setValue(2);eq.bands[2].setValue(3);
             assert eq.profile()==0x32c&&eq.saved()==0;
+            eq.centers[0].setSelectedIndex(0);
+            eq.centers[1].setSelectedIndex(22);
+            eq.centers[2].setSelectedIndex(40);
+            int swept=eq.profile();
+            assert SpeechEQ.index(swept,0)==0 && SpeechEQ.index(swept,1)==22 && SpeechEQ.index(swept,2)==40;
+            assert eq.saved()==0;
+            eq.setBands(0x32c);
+            assert eq.profile()==0x32c;
             test.sample=raw;
             eq.reading=MicCalibration.measure(raw,eq.profile(),()->true);
             test.refresh();eq.trial.doClick(0);
@@ -145,7 +179,7 @@ public final class WindowsEQTest {
         assert MicCalibration.measure(raw,0,()->true).db==99;
         assert MicCalibration.measure(new short[320],0,()->true).db==99;
         for(int i=0;i<raw.length;i++)raw[i]=(short)(4000*Math.sin(.1*i)+1800*Math.sin(.24*i));
-        check(raw);
+        check(raw);frequencySweep(raw);
         for(String file:args){
             var src=ByteBuffer.wrap(Files.readAllBytes(Path.of(file))).order(ByteOrder.LITTLE_ENDIAN).asShortBuffer();
             short[] samples=new short[src.remaining()];
@@ -155,7 +189,7 @@ public final class WindowsEQTest {
         try{SwingUtilities.invokeAndWait(()->{try{ui(raw);}catch(Exception e){throw new RuntimeException(e);}});
             guided(raw);}
         catch(Throwable e){e.printStackTrace();System.exit(1);}
-        System.out.println("PASS Windows guided setup, saved EQ, all gains, original, filtered and all codec previews x "+(args.length+1)+" samples x 3 profiles");
+        System.out.println("PASS Windows guided setup, saved EQ, all gains, original, filtered and all codec previews x "+(args.length+1)+" samples x 4 profiles");
         System.exit(0);
     }
 }

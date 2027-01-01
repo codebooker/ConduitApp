@@ -137,6 +137,8 @@ public final class WindowsAndroidLevelTest {
         taperedVowel();
         FlatDarkLaf.setup();Skin.theme();
         var app=new Conduit();
+        // Compare leveler output with dry replay. Speaker overlap is checked separately.
+        app.p25Noise=false;
         var misses=new ArrayList<String>();
         try{
             app.volume=100;app.playbackGain=0;app.leveling=true;

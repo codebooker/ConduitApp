@@ -122,8 +122,16 @@ impl Tx {
                 (sum.sqrt() / 160. + rms * 0.0005 + 0.2).log2()
             })
             .collect();
+        // Blend the wider analysis window more conservatively when gliding
+        // between periods. Keep more contrast in the current frame.
         if let Some(ctx) = ctx {
-            let mix = 0.5;
+            let mix = if cfg!(feature = "dstar-657") {
+                0.45
+            } else if cfg!(feature = "dstar-656") {
+                0.65
+            } else {
+                0.5
+            };
             let mut mags: Vector = target.iter().map(|a| a.exp2()).collect();
             ctx.improve_mags_impl::<true>(hz, &mut mags);
             for (t, m) in target.iter_mut().zip(mags) {
@@ -132,7 +140,13 @@ impl Tx {
         }
         center(&mut target);
         for t in &mut target {
-            *t *= 0.95;
+            *t *= if cfg!(feature = "dstar-657") {
+                0.995
+            } else if cfg!(feature = "dstar-656") {
+                0.98
+            } else {
+                0.95
+            };
         }
         let mut pred = vec![0.; n];
         if !self.prev.is_empty() {
@@ -153,7 +167,31 @@ impl Tx {
             *a += *t;
         }
         let scale = (recon.iter().map(|t| (2. * t).exp2()).sum::<f64>() / (2. * n as f64)).sqrt();
-        let mut desired = (rms.max(1.) / scale).log2() + 0.1 * (scale.log2() - 1.);
+        // Soften the frame boundaries in the gain estimate. The window
+        // moves 1.5 ms into stored history without buffering more speech.
+        let (level, slope) = if cfg!(feature = "dstar-656")
+            && let Some(c) = ctx
+        {
+            static WEIGHTS: LazyLock<[f64; 160]> = LazyLock::new(|| {
+                std::array::from_fn(|i| 1. - 0.8 * (PI * (i as f64 + 0.5) / 80.).cos())
+            });
+            let sum = c.x[148..308]
+                .iter()
+                .zip(WEIGHTS.iter())
+                .map(|(x, w)| x * x * w)
+                .sum::<f64>();
+            (
+                (sum / 160.).sqrt(),
+                if cfg!(feature = "dstar-657") {
+                    0.22
+                } else {
+                    0.16
+                },
+            )
+        } else {
+            (rms, 0.1)
+        };
+        let mut desired = (level.max(1.) / scale).log2() + slope * (scale.log2() - 1.);
         // Compare captured band energies with the harmonic approximation.
         // Blend the average mismatch into the achievable gain.
         if let Some(c) = ctx {
@@ -180,7 +218,12 @@ impl Tx {
                     / n as f64;
                 err += (total - 0.5 * (energy * 0.5 + 256.).log2()).clamp(-1.5, 1.5);
             }
-            desired += 0.8 * err / 17.;
+            let blend = if cfg!(feature = "dstar-657") {
+                0.65
+            } else {
+                0.8
+            };
+            desired += blend * err / 17.;
         }
         self.prev = recon;
         let g = minimize(64, |i| {
@@ -254,7 +297,11 @@ impl Short {
 fn refine(ids: &mut [usize; 6], output: &mut [f64], target: &[f64], pred: &[f64], hz: f64) {
     let n = target.len();
     let weight = 0.55;
-    let low = 1.;
+    let low = if cfg!(feature = "dstar-657") {
+        0.25
+    } else {
+        1.
+    };
     let peak = target
         .iter()
         .zip(pred)

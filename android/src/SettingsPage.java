@@ -473,10 +473,14 @@ final class SettingsPage extends TabPage {
             if(!m.phone&&m.handsetIssue!=HandsetIssue.OTHER_MODE)row("Kodiak setup","Programming and Bluetooth pairing",()->{
                 dismiss();RadioPages.open(m,RadioPages.KODIAK);
             });
-            row("Transmit EQ and mic test","Record once, adjust three bands and compare modes",()->offline(()->m.enterAudioTest()));
+            row("Transmit EQ and mic test","Adjust frequency and gain for three bands and compare modes",()->offline(()->m.enterAudioTest()));
             row("Transmit gain","Adjust how loud you sound in each mode",()->open(TX_LEVELS));
             if(!m.phone)note("Motorola starts at half volume or lower. Use the handset rocker to adjust it.");
             audioChoices();
+            item("P25 noise reduction","Reduces background noise during playback. Tap the P25 label on Home to turn it off for audio reports.",m.rx.p25Noise,()->{
+                m.toggleP25Noise();
+                render();
+            });
             item("Level incoming voices","Balance quiet and loud callers, even during a call or replay",m.levelReceived,()->{
                 m.levelReceived=!m.levelReceived;
                 m.rx.levelPlayback=m.levelReceived;

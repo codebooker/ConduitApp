@@ -45,11 +45,96 @@ fn coherence(x: &[f64; 480], hz: f64, count: usize) -> f64 {
     2. * cross / (left + right)
 }
 
+#[cfg(feature = "dstar-657")]
+#[derive(Default)]
+struct Contour {
+    previous: f64,
+    register: f64,
+    adjusted: u8,
+}
+
+#[cfg(feature = "dstar-657")]
+impl Contour {
+    fn update(&mut self, x: &[f64; 480], raw: f64, strength: f64, voiced: bool) -> f64 {
+        if !voiced {
+            self.previous = 0.;
+            self.adjusted = 0;
+            return raw;
+        }
+        let distance = |a: f64, b: f64| (a / b).log2().abs();
+        let energy = |at: usize| x[at..at + 160].iter().map(|v| v * v).sum::<f64>();
+        let level = energy(160);
+        let fading = energy(0) > level * 1.6 || energy(320) < level * 0.25;
+        let old = self.previous;
+        let center = self.register;
+        let attack = old == 0.;
+        let mut hz = raw;
+
+        // A new syllable can start on a harmonic. Check a second window
+        // 12 ms later using only samples already in the one-frame lookahead.
+        if !fading
+            && (attack || distance(old, raw) > 0.35 || center == 0. || distance(raw, center) > 0.65)
+        {
+            let mut later = [0.; 480];
+            later[..384].copy_from_slice(&x[96..]);
+            if let (Some(f), confidence) = next::star_pitch(&later, None) {
+                let jump = distance(f, raw);
+                let closer = center > 0. && distance(center, f) + 0.34 < distance(center, raw);
+                let octave = (jump - 1.).abs() < 0.2;
+                if jump > 0.41
+                    && (attack || (closer && distance(f, old) < 0.35))
+                    && confidence > 0.5
+                    && (closer || (octave && f > raw) || strength < 0.35)
+                {
+                    hz = f;
+                }
+            }
+        }
+
+        // Ease weak transitions in log frequency. Release on sustained
+        // confident changes, and bound the correction even for weak speech.
+        let release = self.adjusted >= 4 || (self.adjusted >= 2 && strength > 0.95);
+        if !attack && !release && distance(hz, old) > 0.32 {
+            let weight: f64 = if fading && strength < 0.65 {
+                0.16
+            } else if distance(hz, old) < 0.65 {
+                0.62
+            } else {
+                0.35
+            };
+            let weight = if self.adjusted > 0 {
+                weight.max(0.42)
+            } else {
+                weight
+            };
+            hz = old * (hz / old).powf(weight);
+        }
+        if strength > 0.6 && !fading {
+            self.register = if center == 0. {
+                raw
+            } else {
+                center + 0.075 * (raw - center)
+            };
+        }
+        self.adjusted = if distance(raw, hz) > 0.22 {
+            self.adjusted.saturating_add(1)
+        } else {
+            0
+        };
+        self.previous = hz;
+        hz
+    }
+}
+
 #[derive(Default)]
 pub struct Tracking {
     filter: HighPass,
     history: Short,
     mask: usize,
+    #[cfg(feature = "dstar-656")]
+    corrected: bool,
+    #[cfg(feature = "dstar-657")]
+    contour: Contour,
 }
 impl Tracking {
     pub fn push(&mut self, mut pcm: Samples, cut: f64, mode: u8) -> Option<[u8; 9]> {
@@ -73,6 +158,9 @@ impl Tracking {
         for s in &mut x {
             *s -= dc;
         }
+        #[cfg(feature = "dstar-656")]
+        let (f, r) = next::star_pitch(&x, h.prior);
+        #[cfg(not(feature = "dstar-656"))]
         let (f, r) = next::estimate_impl::<true>(&x, h.prior);
         let (mut pitch, mut strength) =
             pitch_path::track_impl::<true>(&x, h.prior, f, r, if mode & 2 != 0 { 9 } else { 1 });
@@ -97,6 +185,29 @@ impl Tracking {
                 let old = h.prior.unwrap();
                 let w = 0.23 * (1. - strength * 0.6);
                 pitch = Some(hz * (old / hz).powf(w));
+            }
+        }
+        // A weak upper partial can briefly displace a low fundamental.
+        // Require positive support near the previous period. Never hold a
+        // correction for consecutive frames across a real pitch change.
+        #[cfg(feature = "dstar-656")]
+        if !std::mem::take(&mut self.corrected)
+            && let (Some(old), Some(hz)) = (h.prior, pitch)
+            && hz > old * 1.38
+            && strength < 0.8
+        {
+            let mut best = 0.15;
+            for lag in 20..=124 {
+                let f = 8000. / lag as f64;
+                let distance = (f / old).log2().abs();
+                if distance <= 0.26 {
+                    let evidence = next::periodicity(&x, lag) - 0.45 * distance;
+                    if evidence > best {
+                        best = evidence;
+                        pitch = Some(f);
+                        self.corrected = true;
+                    }
+                }
             }
         }
         h.prior = pitch;
@@ -126,6 +237,9 @@ impl Tracking {
                 mask = mask * 2 + usize::from(score > 0.);
             }
         }
+        // Keep pitch-path and voicing decisions independent of output smoothing.
+        #[cfg(feature = "dstar-657")]
+        let hz = self.contour.update(&ctx.x, hz, strength, mask & 8 != 0);
         self.mask = mask;
         let frame = h.tx.analyze(&now, hz, mask, Some(&ctx));
         if mode & 192 == 0 {
@@ -264,6 +378,42 @@ fn rescore(tx: &mut Tx, frame: [u8; 9], ctx: &next::Context, mode: u8) -> [u8; 9
 #[cfg(test)]
 mod tests {
     use super::*;
+    #[cfg(feature = "dstar-656")]
+    #[test]
+    fn mobile_pitch_follows_sustained_register_change() {
+        let mut track = Tracking::default();
+        for block in 0..32 {
+            let hz = if block < 16 { 75. } else { 270. };
+            let samples = std::array::from_fn(|i| {
+                let phase = (block * 160 + i) as f64 * 2. * PI * hz / 8000.;
+                (3500. * (phase.sin() + 0.45 * (2. * phase).sin())) as i16
+            });
+            let output = track.push(samples, 60., 33);
+            assert_eq!(output.is_none(), block == 0);
+            if (4..16).contains(&block) || block >= 20 {
+                let b = dstar::decode(&output.unwrap()).unwrap();
+                let p = [0, 1, 2, 3, 4, 5, 47]
+                    .into_iter()
+                    .fold(0, |v, i| 2 * v + b[i]);
+                let actual = 417.89 * (-0.015086 * p as f64).exp();
+                assert!((actual / hz - 1.).abs() < 0.03, "{actual} {hz}");
+            }
+        }
+    }
+    #[cfg(feature = "dstar-657")]
+    #[test]
+    fn contour_releases_on_silence_and_strong_register_changes() {
+        let mut contour = Contour::default();
+        let x = [0.; 480];
+        assert_eq!(contour.update(&x, 110., 1., true), 110.);
+        let transient = contour.update(&x, 220., 0.2, true);
+        assert!(transient > 110. && transient < 150.);
+        contour.update(&x, 220., 1., true);
+        assert_eq!(contour.update(&x, 220., 1., true), 220.);
+        assert_eq!(contour.update(&x, 100., 0., false), 100.);
+        assert_eq!(contour.update(&x, 80., 1., true), 80.);
+    }
+
     #[test]
     fn multicycle_pitch_and_delay() {
         for frequency in [85., 130., 175., 230., 280., 315., 340., 365., 380.] {

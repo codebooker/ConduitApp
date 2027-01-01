@@ -26,7 +26,7 @@ final class SettingsFilter {
             case "RadioID lookup":return "directory callsign caller names dmr nxdn p25 pi star first names d star ysf fusion m17";
             case "Radio meter":return "audio level rx stats packet loss gaps underruns dbfs ping latency dmr server rtt";
             case "Caller compass":return "hamdb ham db caller globe gps location map grid locator bearing distance direction every transmission";
-            case "Sound":return "audio equalizer eq calibration microphone usb mic gain speaker headset headphones bluetooth volume automatic leveling level incoming voices too quiet playback lighter m17 transmit gain boost talk permit tone beep chirp";
+            case "Sound":return "audio equalizer eq calibration microphone usb mic gain speaker headset headphones bluetooth volume automatic leveling level incoming voices too quiet playback p25 noise reduction audio report lighter m17 transmit gain boost talk permit tone beep chirp";
             case "Push to talk":return "ptt receive only listen only rx lock transmit limit timer device buttons keyboard on screen bluetooth ble tid mic tidmic aina motorola handset pmmn4096b poc keys rocker";
             case "Radio notifications":return "alerts background lock screen notification";
             case "Recording & transcripts":return "recordings transcription whisper audio files";

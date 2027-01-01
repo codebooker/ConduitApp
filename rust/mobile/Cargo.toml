@@ -8,3 +8,14 @@ crate-type = ["staticlib","rlib"]
 [dependencies]
 speech_private = { path = "../independent-speech/private-evaluation" }
 independent_speech = { path = "../independent-speech" }
+
+[features]
+default = ["p25-rust", "voice-650-654", "dstar-661"]
+p25-rust = ["speech_private/p25-rust"]
+dstar-657 = ["dstar-656", "speech_private/dstar-657"]
+dstar-658 = ["dstar-657", "speech_private/dstar-658"]
+dstar-659 = ["dstar-658", "speech_private/dstar-659"]
+dstar-660 = ["dstar-659", "speech_private/dstar-660"]
+dstar-661 = ["dstar-660", "speech_private/dstar-661"]
+dstar-656 = ["speech_private/dstar-656"]
+voice-650-654 = ["speech_private/pitch-trial-650"]

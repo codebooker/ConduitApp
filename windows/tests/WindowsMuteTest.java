@@ -488,7 +488,11 @@ public final class WindowsMuteTest {
                         rx.fromSocket(P25.parse(data,data.length),base+20L*i);
                     }
                     rx.end();
-                    assert s.queue.size()==8:s.queue.size();
+                    // Only the eight fresh words survive the output boundary.
+                    // Filter 14 then releases its final half-frame exactly once.
+                    for(int i=0;i<8;i++)assert s.queue.remove().samples().length==160;
+                    if(app.p25Noise)assert s.queue.remove().samples().length==80;
+                    assert s.queue.isEmpty():s.queue.size();
                 }
                 case ECHOLINK->{
                     var fixture=new EchoPeerTest.Fixture(){

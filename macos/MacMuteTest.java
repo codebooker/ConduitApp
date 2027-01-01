@@ -450,7 +450,10 @@ public final class MacMuteTest {
                         rx.fromSocket(P25.parse(data,data.length),start+20L*i);
                     }
                     rx.end();
-                    assert s.queue.size()==8:s.queue.size();
+                    assert s.queue.size()==(app.p25Noise?9:8):s.queue.size();
+                    for(int i=0;i<8;i++)assert s.queue.remove().samples().length==160;
+                    if(app.p25Noise)assert s.queue.remove().samples().length==80;
+                    assert s.queue.isEmpty();
                 }
                 case ECHOLINK->{
                     var fixture=new EchoPeerTest.Fixture(){

@@ -178,9 +178,22 @@ struct OfflineVoiceTest: View {
     UserDefaults.standard.set(db, forKey: "calibratedGain")
     applied = true
   }
-  private func band(_ name: String, _ value: Binding<Int>) -> some View {
-    Stepper("\(name)  \(value.wrappedValue) dB", value: value, in: -6...6)
-      .frame(minHeight: 44)
+  private func band(_ name: String, _ index: Int, _ hz: Binding<Int>, _ gain: Binding<Int>) -> some View {
+    VStack(spacing: 0) {
+      HStack {
+        Text(name).font(.headline)
+        Spacer()
+        Picker(name + " frequency", selection: hz) {
+          ForEach(VoiceEQ.frequencies[index], id: \.self) { frequency in
+            Text(String(frequency) + " Hz").tag(frequency)
+          }
+        }
+        .labelsHidden().pickerStyle(.menu).frame(minHeight: 44)
+      }
+      Stepper("Gain  \(gain.wrappedValue) dB", value: gain, in: -6...6)
+        .accessibilityLabel(name + " gain").accessibilityValue("\(gain.wrappedValue) dB")
+        .frame(minHeight: 44)
+    }
   }
   @ViewBuilder private var levels: some View {
     if let measurement {
@@ -201,9 +214,11 @@ struct OfflineVoiceTest: View {
           }
         }
         DisclosureGroup("Transmit EQ", isExpanded: $showEQ) {
-          band("Low · 300 Hz", $eq.bass)
-          band("Mid · 1.1 kHz", $eq.mid)
-          band("High · 2.6 kHz", $eq.high)
+          band("Low", 0, $eq.lowHz, $eq.bass)
+          Divider()
+          band("Mid", 1, $eq.midHz, $eq.mid)
+          Divider()
+          band("High", 2, $eq.highHz, $eq.high)
           Button("Reset to flat") { eq = VoiceEQ() }.frame(minHeight: 44)
           if savedEQ != eq {
             Button("Save EQ only · keep current gains") {

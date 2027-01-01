@@ -13,7 +13,7 @@ pub(super) struct Context {
 
 // Normalized autocorrelation between windows separated by lag. Align their
 // midpoint to the current 20 ms frame rather than the previous boundary.
-fn periodicity(x: &[f64; 480], lag: usize) -> f64 {
+pub(super) fn periodicity(x: &[f64; 480], lag: usize) -> f64 {
     let start = 160 - lag / 2;
     let mut aa = 1.;
     let mut bb = 1.;
@@ -31,6 +31,13 @@ pub(super) fn estimate(x: &[f64; 480], prior: Option<f64>) -> (Option<f64>, f64)
     estimate_impl::<false>(x, prior)
 }
 pub(super) fn estimate_impl<const BATCH: bool>(
+    x: &[f64; 480],
+    prior: Option<f64>,
+) -> (Option<f64>, f64) {
+    estimate_with_continuity::<BATCH, false>(x, prior)
+}
+
+fn estimate_with_continuity<const BATCH: bool, const STABLE: bool>(
     x: &[f64; 480],
     prior: Option<f64>,
 ) -> (Option<f64>, f64) {
@@ -58,7 +65,18 @@ pub(super) fn estimate_impl<const BATCH: bool>(
         let continuity = prior.map_or(0., |p| {
             0.115 * (1. - ((freq / p).log2().abs() / 0.35).min(1.))
         });
-        let score = m + continuity - 0.055 * (lag / 20.).log2();
+        // A short correlation peak can be a harmonic. Discount large jumps
+        // only in proportion to uncertainty. Do not penalize high voices.
+        let score = if STABLE {
+            let leap = prior.map_or(0., |p| {
+                (((freq / p).log2().abs() - 0.16) / 0.4).clamp(0., 1.)
+            });
+            let trust = ((1. - m) * 8.).clamp(0., 1.);
+            m + continuity * 1.35 * trust - 0.055 * (lag / 20.).log2()
+                - 0.75 * leap * (1. - m)
+        } else {
+            m + continuity - 0.055 * (lag / 20.).log2()
+        };
         if score > best {
             winner = Some((freq, m));
             best = score;
@@ -73,6 +91,206 @@ pub(super) fn estimate_impl<const BATCH: bool>(
         _ => (None, 0.),
     }
 }
+// The wire pitch bottoms out near 65 Hz. A low vowel can cross that
+// boundary within a syllable. Keep its measured period for the voicing
+// analysis and let pitch_index saturate only the transmitted pitch.
+fn half_rate_pitch(x: &[f64; 480], prior: Option<f64>) -> (Option<f64>, f64) {
+    let normal = if cfg!(feature = "pitch-trial-647") {
+        estimate_with_continuity::<false, true>(x, prior)
+    } else {
+        estimate(x, prior)
+    };
+    extend_low_pitch(x, normal)
+}
+
+#[cfg(feature = "dstar-656")]
+pub(super) fn star_pitch(x: &[f64; 480], prior: Option<f64>) -> (Option<f64>, f64) {
+    extend_low_pitch(x, estimate_with_continuity::<true, true>(x, prior))
+}
+
+fn extend_low_pitch(x: &[f64; 480], normal: (Option<f64>, f64)) -> (Option<f64>, f64) {
+    if normal.0.is_some() {
+        return normal;
+    }
+    let pre = std::array::from_fn(|j| x[j] - 0.75 * x[j.saturating_sub(1)]);
+    let score = |lag| 0.7 * periodicity(x, lag) + 0.3 * periodicity(&pre, lag);
+    let mut left = score(124);
+    let mut peak = score(125);
+    for lag in 125..=138 {
+        let right = score(lag + 1);
+        if peak >= 0.72 && peak > left && peak >= right {
+            // Require upper harmonics as well as a long period. A lone
+            // 60 Hz hum also has a strong correlation near lag 133.
+            let delta = std::array::from_fn(|j| x[j] - x[j.saturating_sub(1)]);
+            if periodicity(&delta, lag) < 0.45 || periodicity(x, 1) > 0.99 {
+                return normal;
+            }
+            let offset = 0.5 * (right - left) / (2. * peak - left - right);
+            let hz = 8000. / (lag as f64 + offset);
+            return (Some(hz), ((peak - 0.31) / 0.56).clamp(0., 1.));
+        }
+        left = peak;
+        peak = right;
+    }
+    normal
+}
+// Center the analysis 18 ms later using only samples already buffered.
+#[cfg(feature = "pitch-trial-648")]
+fn later_pitch(x: &[f64; 480]) -> (Option<f64>, f64) {
+    let mut look = [0.; 480];
+    look[..336].copy_from_slice(&x[144..]);
+    half_rate_pitch(&look, None)
+}
+
+/// Recheck competing periods at syllable edges using only the existing
+/// analysis window. Never force a fixed frequency range on a speaker.
+#[cfg(feature = "pitch-trial-648")]
+fn resolve_partial(
+    x: &[f64; 480],
+    previous: Option<f64>,
+    register: Option<f64>,
+    hz: f64,
+    strength: f64,
+) -> f64 {
+    let anchor = if let Some(old) = previous {
+        if strength >= 0.9 {
+            return hz;
+        }
+        old
+    } else {
+        let (Some(next), confidence) = later_pitch(x) else {
+            return hz;
+        };
+        if confidence < 0.36 {
+            return hz;
+        }
+        next
+    };
+    if (hz / anchor).log2().abs() < 0.42 {
+        return hz;
+    }
+    let mut best = 0.06;
+    let mut result = hz;
+    let pre = std::array::from_fn(|i| x[i] - 0.75 * x[i.saturating_sub(1)]);
+    for lag in 20..=124 {
+        let f = 8000. / lag as f64;
+        let distance = (f / anchor).log2().abs();
+        if distance > 0.33 {
+            continue;
+        }
+        // Only move toward the neighboring pitch when the alternative is
+        // at least a quarter octave closer to the established register.
+        if register.is_some_and(|r| (f / r).log2().abs() > (hz / r).log2().abs() - 0.25) {
+            continue;
+        }
+        let evidence = 0.7 * periodicity(x, lag) + 0.3 * periodicity(&pre, lag) - distance * 0.3;
+        if evidence > best {
+            best = evidence;
+            result = f;
+        }
+    }
+    result
+}
+
+/// A weak high partial can survive the adjacent-frame check when both
+/// sides of a consonant are ambiguous. Search the original waveform for
+/// a supported lower period, leaving strong notes and high voices alone.
+#[cfg(feature = "pitch-trial-649")]
+fn recheck_partial(
+    x: &[f64; 480],
+    prior: Option<f64>,
+    register: Option<f64>,
+    hz: f64,
+    strength: f64,
+) -> f64 {
+    let Some(center) = register else {
+        return hz;
+    };
+    if center > 160. || hz < center * 1.7 || strength > 0.45 {
+        return hz;
+    }
+    // Preserve a sustained high note even during a weak frame.
+    if hz > center * 2.25 && prior.is_some_and(|p| (p / hz).log2().abs() < 0.1) {
+        return hz;
+    }
+    let (next, confidence) = later_pitch(x);
+    if confidence > 0.2 && next.is_some_and(|n| (n / hz).log2().abs() < 0.42) {
+        return hz;
+    }
+    let guide = next
+        .filter(|n| confidence > 0.25 && (*n / center).log2().abs() < 0.65)
+        .unwrap_or(center);
+    let mut best = 0.12;
+    let mut result = hz;
+    for lag in 20..=124 {
+        let candidate = 8000. / lag as f64;
+        let distance = (candidate / guide).log2().abs();
+        if distance > 0.38 {
+            continue;
+        }
+        let evidence = periodicity(x, lag) - 0.25 * distance;
+        if evidence > best {
+            best = evidence;
+            result = candidate;
+        }
+    }
+    result
+}
+/// At a low-register syllable boundary, look for a competing period
+/// supported by the samples and by the scout on either side.
+#[cfg(feature = "pitch-trial-650")]
+fn reconcile_pitch(
+    x: &[f64; 480],
+    window: [Option<f64>; 5],
+    hz: f64,
+    center: f64,
+) -> f64 {
+    let [past, old, Some(_), future, next] = window else {
+        return hz;
+    };
+    if center > 160. {
+        return hz;
+    }
+    let octaves = |a: f64, b: f64| (a / b).log2().abs();
+    let distance = |f| octaves(f, center);
+    let Some(guide) = [old, future]
+        .into_iter()
+        .flatten()
+        .filter(|&f| octaves(f, hz) > 0.48 && distance(f) + 0.15 < distance(hz))
+        .min_by(|a, b| distance(*a).total_cmp(&distance(*b)))
+    else {
+        return hz;
+    };
+    // Retain a clearly periodic note even if it jumps an octave.
+    if periodicity(x, (8000. / hz).round().clamp(20., 124.) as usize) > 0.92 {
+        return hz;
+    }
+    let target = (guide * hz).sqrt().clamp(center / 1.28, center * 1.28);
+    let octave = (octaves(guide, hz) > 0.7).then_some(hz * if hz < guide { 2. } else { 0.5 });
+    let mut best = -0.05;
+    let mut result = hz;
+    for lag in 20..=124 {
+        let f = 8000. / lag as f64;
+        let deviation = octaves(f, target);
+        if deviation > 0.42 || octaves(f, guide) > 0.48 {
+            continue;
+        }
+        let mut score = periodicity(x, lag) - 0.85 * deviation;
+        for neighbor in [past, old, future, next].into_iter().flatten() {
+            score += 0.25 * (1. - (octaves(neighbor, f) / 0.5).min(1.));
+        }
+        if let Some(alt) = octave {
+            score += 0.5 * (1. - (octaves(f, alt) / 0.4).min(1.));
+        }
+        score -= 0.4 * distance(f);
+        if score > best {
+            best = score;
+            result = f;
+        }
+    }
+    result
+}
+
 pub(super) fn energy(x: &[f64], f: f64) -> f64 {
     let (s, c) = (2. * PI * f / 8000.).sin_cos();
     let (mut a, mut b) = (0., 0.);
@@ -262,6 +480,10 @@ pub struct NextEncoder {
     path: u8,
     contour: u8,
     pitch: Option<f64>,
+    #[cfg(feature = "pitch-trial-648")]
+    register: Option<f64>,
+    #[cfg(feature = "pitch-trial-650")]
+    pub(super) adjacent: Option<[Option<f64>; 5]>,
 }
 impl NextEncoder {
     pub fn diagnostic(id: u8) -> Option<Self> {
@@ -296,6 +518,14 @@ impl NextEncoder {
     pub(super) fn fork_blend(&self) -> Self {
         let mut dst = Self::track(7);
         dst.pitch = self.pitch;
+        #[cfg(feature = "pitch-trial-648")]
+        {
+            dst.register = self.register;
+            #[cfg(feature = "pitch-trial-650")]
+            {
+                dst.adjacent = self.adjacent;
+            }
+        }
         let (a, b) = (&self.encoder, &mut dst.encoder);
         b.history = a.history.clone();
         b.center_mode = a.center_mode;
@@ -545,7 +775,7 @@ impl NextEncoder {
         for a in &mut x {
             *a -= dc;
         }
-        let (pitch, strength) = estimate(&x, self.pitch);
+        let (pitch, strength) = half_rate_pitch(&x, self.pitch);
         let pitch = if self.contour & 28 != 0 {
             smooth_pitch(&x, pitch, self.pitch, strength, self.contour)
         } else {
@@ -556,6 +786,17 @@ impl NextEncoder {
         } else {
             (pitch, strength)
         };
+        #[cfg(feature = "pitch-trial-648")]
+        let pitch = pitch.map(|hz| {
+            let corrected = resolve_partial(&x, self.pitch, self.register, hz, strength);
+            #[cfg(feature = "pitch-trial-649")]
+            let corrected = recheck_partial(&x, self.pitch, self.register, corrected, strength);
+            if strength > 0.68 {
+                let center = self.register.get_or_insert(corrected);
+                *center += 0.08 * (corrected - *center);
+            }
+            corrected
+        });
         if self.gate.id != 0 {
             let (refine, blend) = self.gate.update(&x, self.pitch, pitch, strength);
             if self.gate.id <= 5 {
@@ -570,6 +811,15 @@ impl NextEncoder {
             pitch.map(|f| phase::refine(&x, f, strength, self.drift))
         } else {
             pitch
+        };
+        // Consume once, including on an unpitched frame. The correction
+        // must not feed back into either pitch tracker or a beam forecast.
+        #[cfg(feature = "pitch-trial-650")]
+        let pitch = match (self.adjacent.take(), pitch, self.register) {
+            (Some(window), Some(hz), Some(center)) => {
+                Some(reconcile_pitch(&x, window, hz, center))
+            }
+            (_, original, _) => original,
         };
         let mut ctx = Context {
             contour: self.contour,
@@ -1422,5 +1672,119 @@ mod harmonic_tests {
                 "mask {mask} voicing changes {changes}, interior switches {switched}, tonal low {low}/80, hiss low unvoiced {hiss}/16"
             );
         }
+    }
+}
+
+#[cfg(test)]
+mod low_voice_tests {
+    use super::*;
+
+    #[test]
+    fn low_vowels_cross_the_wire_floor_without_losing_voicing() {
+        for hz in [58., 60., 62., 64., 65., 70., 90., 130.] {
+            let x = std::array::from_fn(|i| {
+                let phase = i as f64 * 2. * PI * hz / 8000.;
+                (1..=10).map(|k| 1500. * (k as f64 * phase).sin()).sum()
+            });
+            let (f, strength) = half_rate_pitch(&x, None);
+            assert!((f.unwrap() - hz).abs() < 0.5);
+            assert!(strength > 0.7);
+            if hz >= 65. {
+                assert_eq!((f, strength), estimate(&x, None));
+            }
+        }
+    }
+
+    #[test]
+    fn no_new_pitch_for_silence_hum_or_noise() {
+        let mut state = 7_u32;
+        for x in [
+            [0.; 480],
+            std::array::from_fn(|i| 5000. * (i as f64 * 2. * PI * 60. / 8000.).sin()),
+            std::array::from_fn(|_| {
+                state = state.wrapping_mul(1664525).wrapping_add(1013904223);
+                f64::from(state as i32) / 1e6
+            }),
+        ] {
+            assert_eq!(half_rate_pitch(&x, None), (None, 0.));
+        }
+    }
+}
+
+#[cfg(test)]
+mod pitch_trial_647 {
+    use super::*;
+
+    #[test]
+    fn strong_pitch_can_jump_an_octave_without_being_halved() {
+        for frequency in [160., 220., 280., 340., 380.] {
+            let samples = std::array::from_fn(|i| {
+                let phase = 2. * PI * frequency * i as f64 / 8000.;
+                1600. * (phase.sin() + 0.6 * (2. * phase).sin())
+            });
+            let (pitch, _) =
+                estimate_with_continuity::<false, true>(&samples, Some(frequency / 2.));
+            assert!((pitch.unwrap() / frequency - 1.).abs() < 0.025);
+        }
+    }
+}
+
+#[cfg(all(test, feature = "pitch-trial-648"))]
+mod pitch_trial_648 {
+    use super::*;
+
+    #[test]
+    fn recover_a_weak_octave_error_without_flattening_a_strong_jump() {
+        let x = std::array::from_fn(|i| 2000. * (2. * PI * i as f64 / 50.).sin());
+        let check = |strength| resolve_partial(&x, Some(160.), Some(160.), 320., strength);
+        assert_eq!(check(0.5), 160.);
+        assert_eq!(check(1.), 320.);
+        assert_eq!(resolve_partial(&[0.; 480], Some(160.), None, 320., 0.5), 320.);
+    }
+
+    #[test]
+    fn a_high_onset_can_recover_from_a_subharmonic() {
+        let x = std::array::from_fn(|i| 2000. * (2. * PI * i as f64 / 32.).sin());
+        assert_eq!(resolve_partial(&x, None, Some(250.), 125., 0.6), 250.);
+        assert_eq!(resolve_partial(&x, Some(125.), Some(250.), 250., 0.6), 250.);
+    }
+}
+
+#[cfg(all(test, feature = "pitch-trial-649"))]
+mod pitch_trial_649 {
+    use super::*;
+
+    #[test]
+    fn only_reconsider_weak_unsupported_partials_in_a_low_register() {
+        let low = std::array::from_fn(|i| 2000. * (2. * PI * i as f64 / 64.).sin());
+        let high = std::array::from_fn(|i| 2000. * (2. * PI * i as f64 / 25.).sin());
+        let check = |x, prior, center, strength| {
+            recheck_partial(x, prior, center, 320., strength)
+        };
+        assert_eq!(check(&low, None, Some(125.), 0.3), 125.);
+        assert_eq!(check(&low, None, None, 0.3), 320.);
+        assert_eq!(check(&low, None, Some(125.), 0.8), 320.);
+        assert_eq!(check(&low, Some(315.), Some(125.), 0.3), 320.);
+        assert_eq!(check(&low, None, Some(180.), 0.3), 320.);
+        assert_eq!(check(&high, None, Some(125.), 0.3), 320.);
+        assert_eq!(check(&[0.; 480], None, Some(125.), 0.3), 320.);
+    }
+}
+
+#[cfg(all(test, feature = "pitch-trial-650"))]
+mod pitch_trial_650 {
+    use super::*;
+
+    #[test]
+    fn distinguish_a_false_octave_from_a_real_high_note() {
+        let wave = |period: f64| std::array::from_fn(|i| 1000. * (2. * PI * i as f64 / period).sin());
+        let mut notes = [Some(125.); 5];
+        notes[2] = Some(250.);
+        let low = wave(64.);
+        assert_eq!(reconcile_pitch(&low, notes, 250., 125.), 125.);
+        assert_eq!(reconcile_pitch(&wave(32.), notes, 250., 125.), 250.);
+        assert_eq!(reconcile_pitch(&low, notes, 250., 190.), 250.);
+        notes[2] = None;
+        assert_eq!(reconcile_pitch(&low, notes, 250., 125.), 250.);
     }
 }

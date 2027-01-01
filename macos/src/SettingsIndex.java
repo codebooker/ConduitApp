@@ -266,6 +266,7 @@ final class SettingsIndex extends JPanel {
             {"QRZ and WRL","Logbooks","QRZ Send on Log caller only applies to new manual Home logs. Select a WRL logbook and review past contacts before syncing. Internet contacts use a placeholder band."},
             {"Device transfer","Settings","Open Tools → Device sync. Disconnect both radios and use the same private LAN. Scan the Mac with your phone in either direction. Compare six digits. Receiving a BrandMeister password and sharing logbook keys are optional."},
             {"Recording and transcription","Recording & transcripts","Record only where permitted. Received clips are limited to three minutes. Double-click a history row for caller options. Speech recognition runs locally."},
+            {"P25 noise reduction","Sound","P25 noise reduction is on by default. Tap its label on Home to hear a live call without the filter before giving an audio report. You can also change it in Sound. It leaves recordings and transmitted audio unchanged."},
             {"Playback gain","Sound","Increase quiet voices on the selected output. Start low on headphones. Gain affects live audio, replay and offline tests. It leaves your microphone, recordings and meter unchanged. Mac default is one shared output."},
             {"Transmit gain","Transmit gain","Use the offline test to compare gain across modes. All DMR networks share a level. Set gain between −24 and +6 dB."}
         };

@@ -171,7 +171,7 @@ final class SettingsIndex extends JPanel {
             case "IAX Direct"->"iax node login server password extension context";
             case "Caller compass"->"hamdb ham db location map bearing";
             case "DMR networks"->"bm password hotspot security login brandmeister master country hostname";
-            case "Sound"->"audio microphone usb mic gain speaker headset headphones bluetooth volume automatic leveling too quiet playback";
+            case "Sound"->"audio microphone usb mic gain speaker headset headphones bluetooth volume automatic leveling too quiet playback p25 noise reduction audio report";
             case "Push to talk"->"ptt receive only rx lock transmit limit shortcut hotkey space";
             case "Bluetooth / USB PTT"->"ble poc tid-mic tidmic aina hid controller switch";
             case "Interface size"->"bigger text size font zoom scale accessibility";
@@ -311,6 +311,7 @@ final class SettingsIndex extends JPanel {
             {"QRZ and WRL","Logbooks","QRZ Send on Log caller only applies to new manual Home logs. Select a WRL logbook and review past contacts before syncing. Internet contacts use a placeholder band."},
             {"Device transfer","Settings","Open Tools → Device sync. Disconnect both radios and use the same private LAN. Scan the PC with your phone in either direction. Compare six digits. Credentials stay local."},
             {"Recording and transcription","Recording & transcripts","Record only where permitted. Received clips are limited to three minutes. Double-click a history row for caller options. Speech recognition runs locally."},
+            {"P25 noise reduction","Sound","P25 noise reduction is on by default. Tap its label on Home to hear a live call without the filter before giving an audio report. You can also change it in Sound. It leaves recordings and transmitted audio unchanged."},
             {"Playback devices and gain","Sound","Switch speakers while listening. Refresh to find new devices. Windows default follows system changes. Start low on headphones. Gain affects live audio, replay and offline tests. It leaves your microphone, recordings and meter unchanged."},
             {"Transmit gain","Transmit gain","Use the offline test to compare gain across modes. All DMR networks share a level. Set gain between −24 and +6 dB."}
         };
